@@ -1,9 +1,9 @@
 /* 逸云阁工作台 Service Worker — 页面 network-first、静态资源 cache-first，离线可用、重复打开秒开 */
-const CACHE_NAME = 'yiyunge-v2.14.5';
+const CACHE_NAME = 'yiyunge-v2.15.0';
 /* VERSION 必须跟 index.html 里所有 ?v= 保持一致：
  * 此前硬编码成 2.13.1，导致 PRECACHE 缓存的是 ?v=2.13.1 这套 key，而页面请求 ?v=2.14.x，
  * 一是 PRECACHE 整套白缓存，二是离线首次打开资源全部 miss（会拿到 index.html 当 JS 用而白屏）。 */
-const VERSION = '2.14.5';
+const VERSION = '2.15.0';
 /* 预缓存应用骨架。注意：html2canvas.min.js / xlsx.full.min.js 不再预缓存——
  * 这两个大库改为「按需懒加载」（方法一），仅首次用到时由 fetch 处理缓存，避免冷启动白下载约 1MB。 */
 const PRECACHE = [

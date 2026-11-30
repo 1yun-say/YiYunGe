@@ -151,6 +151,28 @@ textarea.input{resize:vertical;min-height:70px;line-height:1.6}
 .wd-chip.on{background:linear-gradient(135deg,var(--pink-400),var(--pink-600));border-color:var(--pink-500);
   color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(255,107,150,.3)}
 
+/* 自定义重复 · 指定日期：月历多选 */
+.rep-cal{border:1px solid var(--line-2);border-radius:12px;background:var(--card);padding:10px;margin-top:4px}
+.rep-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rep-cal-title{font-size:14px;font-weight:600;color:var(--ink)}
+.rep-cal-nav{width:34px;height:34px;border:1px solid var(--line-2);border-radius:9px;background:var(--pink-75);
+  color:var(--ink-2);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.rep-cal-nav:hover{border-color:var(--pink-300);background:#fff}
+.rep-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.rep-cal-wd{text-align:center;font-size:11.5px;color:var(--ink-3);padding:4px 0}
+.rep-cal-cell{position:relative;min-height:36px;border:1px solid transparent;border-radius:9px;background:var(--pink-50,#fff8fb);
+  color:var(--ink-2);font-size:13px;cursor:pointer;display:grid;place-items:center;transition:.15s}
+.rep-cal-cell.empty{background:transparent;cursor:default}
+.rep-cal-cell:not(.empty):hover{border-color:var(--pink-300);background:#fff}
+.rep-cal-cell.on{background:linear-gradient(135deg,var(--pink-400),var(--pink-600));border-color:var(--pink-500);
+  color:#fff;font-weight:600}
+.rep-cal-cell.on i{position:absolute;bottom:4px;width:4px;height:4px;border-radius:50%;background:#fff}
+.rep-cal-picked{font-size:12px;color:var(--ink-3);margin-top:8px;line-height:1.7;word-break:break-all}
+@media (max-width:560px){
+  .rep-cal-nav{width:44px;height:44px}
+  .rep-cal-cell{min-height:44px}
+}
+
 .tabs{display:inline-flex;background:var(--pink-100);border-radius:12px;padding:3px;gap:2px}
 .tab{padding:6px 14px;border-radius:9px;font-size:12.5px;color:var(--ink-2);cursor:pointer;transition:.18s;border:none;background:transparent}
 .tab.active{background:#fff;color:var(--pink-600);font-weight:600;box-shadow:var(--shadow-s)}

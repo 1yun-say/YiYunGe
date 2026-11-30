@@ -339,6 +339,14 @@ function editableSub(node, viewKey, fallback) {
     }
     if (v && typeof v === 'object') {
       if (v.type === 'custom') {
+        // 单位=dates：指定具体日期（不循环），dates 为 ISO 字符串数组
+        if (v.unit === 'dates') {
+          return Object.assign({}, base, {
+            type: 'custom', unit: 'dates',
+            dates: Array.isArray(v.dates) ? v.dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort() : [],
+            end: 'never', until: '', count: 1
+          });
+        }
         return Object.assign({}, base, {
           type: 'custom',
           unit: v.unit || 'week',
@@ -362,8 +370,13 @@ function editableSub(node, viewKey, fallback) {
    * 起始日恒为 rule.start；所有发生日都 >= start。 */
   function recurOccurrencesBetween(rule, from, to) {
     const S = rule.start;
-    if (!S) return [];
     const r = rule;
+    // 指定日期不依赖 start（用户可只点日历、不填开始日期）
+    if (r.type === 'custom' && r.unit === 'dates') {
+      if (!Array.isArray(r.dates) || !r.dates.length) return [];
+      return r.dates.filter(d => d >= from && d <= to).slice(0, 4000);
+    }
+    if (!S) return [];
     if (r.type === 'never') return (S >= from && S <= to) ? [S] : [];
 
     const out = [];
@@ -458,6 +471,10 @@ function editableSub(node, viewKey, fallback) {
       case 'yearly': return '每年（同月日）';
       case 'custom': {
         let s = '';
+        if (r.unit === 'dates') {
+          const ds = Array.isArray(r.dates) ? r.dates.slice().sort() : [];
+          return `指定 ${ds.length} 天` + (ds.length ? `（${ds.slice(0, 3).map(d => d.slice(5)).join('、')}${ds.length > 3 ? '…' : ''}）` : '');
+        }
         if (r.unit === 'day') s = `每 ${r.every} 天`;
         else if (r.unit === 'week') s = `每 ${r.every} 周` + ((r.weekdays && r.weekdays.length) ? (' ' + r.weekdays.map(w => '周' + wn[w]).join('、')) : '');
         else if (r.unit === 'month') s = `每 ${r.every} 个月`;
@@ -479,6 +496,7 @@ function editableSub(node, viewKey, fallback) {
     const opt = (k, n) => `<option value="${k}" ${presetKey === k ? 'selected' : ''}>${n}</option>`;
     const wdChips = [1, 2, 3, 4, 5, 6, 0].map(w =>
       `<button type="button" class="wd-chip" data-w="${w}">${WD[w].slice(1)}</button>`).join('');
+    const isDates = (value && value.type === 'custom' && value.unit === 'dates');
     return `<div class="field"><label>重复</label>
         <select class="input" id="repPreset">
           ${opt('never', '永不')}${opt('daily', '每天')}${opt('weekdays', '工作日')}
@@ -490,11 +508,24 @@ function editableSub(node, viewKey, fallback) {
           <div class="field"><label>每</label><input type="number" class="input" id="repEvery" min="1" value="1" style="width:78px"></div>
           <div class="field"><label>单位</label><select class="input" id="repUnit">
             <option value="day">天</option><option value="week">周</option>
-            <option value="month">个月</option><option value="year">年</option></select></div>
+            <option value="month">个月</option><option value="year">年</option>
+            <option value="dates" ${isDates ? 'selected' : ''}>指定日期（日历多选）</option></select></div>
         </div>
         <div class="field" id="repWeekdaysWrap" style="display:none"><label>在星期（可多选）</label>
           <div class="wd-pick">${wdChips}</div></div>
-        <div class="row">
+        <div class="field" id="repDatesWrap" style="display:none"><label>在日历上点选具体日期（可翻月多选）</label>
+          <div class="rep-cal" id="repCal">
+            <div class="rep-cal-head">
+              <button type="button" class="rep-cal-nav" data-nav="-1" title="上个月">‹</button>
+              <span class="rep-cal-title" id="repCalTitle"></span>
+              <button type="button" class="rep-cal-nav" data-nav="1" title="下个月">›</button>
+            </div>
+            <div class="rep-cal-grid" id="repCalGrid"></div>
+          </div>
+          <div class="rep-cal-picked" id="repCalPicked"></div>
+          <button type="button" class="btn btn-sm btn-ghost" id="repCalClear" style="margin-top:6px">清空已选</button>
+        </div>
+        <div class="row" id="repEndRow">
           <div class="field"><label>结束</label><select class="input" id="repEnd">
             <option value="never">永不</option><option value="until">直到某天</option><option value="count">重复次数</option></select></div>
           <div class="field" id="repUntilWrap" style="display:none"><label>结束日期</label><input type="date" class="input" id="repUntil"></div>
@@ -509,33 +540,109 @@ function editableSub(node, viewKey, fallback) {
     const custom = $('#repCustom', b);
     const every = $('#repEvery', b), unit = $('#repUnit', b);
     const wdWrap = $('#repWeekdaysWrap', b), untilWrap = $('#repUntilWrap', b), countWrap = $('#repCountWrap', b);
+    const datesWrap = $('#repDatesWrap', b), endRow = $('#repEndRow', b);
     const endSel = $('#repEnd', b), until = $('#repUntil', b), count = $('#repCount', b);
+    const calTitle = $('#repCalTitle', b), calGrid = $('#repCalGrid', b), calPicked = $('#repCalPicked', b);
+
+    // 已选日期（ISO 数组），从回填值初始化
+    let picked = (value && value.type === 'custom' && value.unit === 'dates' && Array.isArray(value.dates))
+      ? value.dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice().sort() : [];
+    // 日历当前显示的年月：默认今天所在月（用户拍板）
+    let calY, calM;
+    if (picked.length) { calY = +picked[picked.length - 1].slice(0, 4); calM = +picked[picked.length - 1].slice(5, 7); }
+    else { const t = new Date(); calY = t.getFullYear(); calM = t.getMonth() + 1; }
+
+    const KEY = '__repDates';   // 固定属性名：wire/read 两个函数靠它交接已选日期
+    const setPicked = arr => { picked = arr.slice().sort(); };
+
+    function renderCal() {
+      calTitle.textContent = `${calY} 年 ${calM} 月`;
+      const first = new Date(calY, calM - 1, 1);
+      const startWd = (first.getDay() + 6) % 7;               // 周一=0 … 周日=6
+      const dim = new Date(calY, calM, 0).getDate();          // 当月天数
+      let html = ['一', '二', '三', '四', '五', '六', '日'].map(w => `<span class="rep-cal-wd">${w}</span>`).join('');
+      for (let i = 0; i < startWd; i++) html += '<span class="rep-cal-cell empty"></span>';
+      for (let d = 1; d <= dim; d++) {
+        const iso = `${calY}-${pad(calM)}-${pad(d)}`;
+        const on = picked.indexOf(iso) >= 0;
+        html += `<button type="button" class="rep-cal-cell${on ? ' on' : ''}" data-date="${iso}" title="${iso}">${d}${on ? '<i></i>' : ''}</button>`;
+      }
+      calGrid.innerHTML = html;
+      // 已选清单
+      calPicked.innerHTML = picked.length
+        ? `已选 ${picked.length} 天：${picked.join('、')}` : '还没选日期';
+    }
 
     const sync = () => {
       const isCustom = preset.value === 'custom';
+      const isDates = isCustom && unit.value === 'dates';
       custom.style.display = isCustom ? 'block' : 'none';
       wdWrap.style.display = (isCustom && unit.value === 'week') ? 'block' : 'none';
-      untilWrap.style.display = (endSel.value === 'until') ? 'block' : 'none';
-      countWrap.style.display = (endSel.value === 'count') ? 'block' : 'none';
+      datesWrap.style.display = isDates ? 'block' : 'none';
+      // 选具体日期时结束条件没意义 → 整行隐藏（用户拍板）
+      if (endRow) endRow.style.display = isDates ? 'none' : '';
+      if (endSel) {
+        untilWrap.style.display = (!isDates && endSel.value === 'until') ? 'block' : 'none';
+        countWrap.style.display = (!isDates && endSel.value === 'count') ? 'block' : 'none';
+      }
     };
     preset.onchange = sync;
     unit.onchange = sync;
     endSel.onchange = sync;
+    // 日历交互：翻月 + 点选
+    if (datesWrap) {
+      datesWrap.querySelectorAll('.rep-cal-nav').forEach(btn => {
+        btn.onclick = () => {
+          calM += +btn.dataset.nav;
+          if (calM > 12) { calM = 1; calY++; }
+          if (calM < 1) { calM = 12; calY--; }
+          renderCal();
+        };
+      });
+      calGrid.onclick = e => {
+        const cell = e.target.closest('.rep-cal-cell[data-date]');
+        if (!cell) return;
+        const iso = cell.dataset.date;
+        const i = picked.indexOf(iso);
+        if (i >= 0) {
+          picked.splice(i, 1);
+          cell.classList.remove('on');
+          const dot = cell.querySelector('i'); if (dot) dot.remove();
+        } else {
+          picked.push(iso);
+          cell.classList.add('on');
+          cell.insertAdjacentHTML('beforeend', '<i></i>');
+        }
+        setPicked(picked);
+        // 只更新已选清单，不重绘 grid——否则当前点击的 cell 会被替换，后续点击落空
+        calPicked.textContent = picked.length ? `已选 ${picked.length} 天：${picked.join('、')}` : '还没选日期';
+      };
+      const clearBtn = $('#repCalClear', b);
+      if (clearBtn) clearBtn.onclick = () => { setPicked([]); renderCal(); };
+    }
 
     if (value && typeof value === 'object' && value.type === 'custom') {
       every.value = value.every || 1;
-      unit.value = value.unit || 'week';
+      if (value.unit === 'dates') {
+        unit.value = 'dates';
+        endSel.value = 'never';                 // 选具体日期时强制永不
+      } else {
+        unit.value = value.unit || 'week';
+        endSel.value = value.end || 'never';
+        if (value.until) until.value = value.until;
+        if (value.count) count.value = value.count;
+      }
       if (Array.isArray(value.weekdays)) {
         custom.querySelectorAll('.wd-chip').forEach(c => c.classList.toggle('on', value.weekdays.map(Number).includes(+c.dataset.w)));
       }
-      endSel.value = value.end || 'never';
-      if (value.until) until.value = value.until;
-      if (value.count) count.value = value.count;
     } else {
       every.value = 1; unit.value = 'week'; endSel.value = 'never'; count.value = 10;
     }
     custom.querySelectorAll('.wd-chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
+    renderCal();
     sync();
+    // 暴露给 readRepeatControl 取日期（挂在控件容器上，避免全局状态）
+    b[KEY] = () => picked.slice();
   }
 
   // 读取控件当前值，返回字符串(预设)或对象(自定义)。
@@ -544,6 +651,10 @@ function editableSub(node, viewKey, fallback) {
     if (preset !== 'custom') return preset;
     const every = Math.max(1, +$('#repEvery', b).value || 1);
     const unit = $('#repUnit', b).value;
+    if (unit === 'dates') {
+      const get = b['__repDates'];
+      return { type: 'custom', unit: 'dates', dates: typeof get === 'function' ? get() : [], end: 'never' };
+    }
     const weekdays = (unit === 'week')
       ? Array.from(b.querySelectorAll('#repWeekdaysWrap .wd-chip.on')).map(x => +x.dataset.w)
       : null;
