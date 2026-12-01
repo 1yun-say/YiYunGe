@@ -320,11 +320,7 @@ const Todo = (() => {
   /* 每日模板库：单条模板 chip（支持批量删除选择模式） */
   function tplChipHTML(tpl, selMode, selected) {
     const color = 'var(--ink-3)';   // 优先级分类已改为可选：模板卡圆点统一中性灰
-    // 「指定日期」模板在卡片上标出选了几天，完整日期放 title 里悬停查看
-    const isDates = tpl.repeat && typeof tpl.repeat === 'object' && tpl.repeat.type === 'custom' && tpl.repeat.unit === 'dates';
-    const datesTip = isDates
-      ? `<span class="tag sky" style="margin-top:3px" title="${U.esc((tpl.repeat.dates || []).join('、'))}">🔁 ${U.esc(U.recurDescribe(U.recurRuleOf(tpl.repeat, tpl.startDate || U.today())))}</span>`
-      : '';
+    // 模板卡只显示标题（有标签时附带标签），不再标注重复天数，保持列表干净
     if (selMode) {
       return `<div class="tpl-chip sel" data-tpl="${tpl.id}" data-act="tplToggle" role="button" tabindex="0">
         <span class="tpl-check ${selected ? 'on' : ''}">${selected ? '✓' : ''}</span>
@@ -332,7 +328,6 @@ const Todo = (() => {
         <div style="flex:1;min-width:0">
           <div style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${U.esc(tpl.title)}</div>
           ${tpl.tag ? `<span class="tag gray" style="margin-top:3px">${U.esc(tpl.tag)}</span>` : ''}
-          ${datesTip}
         </div>
       </div>`;
     }
@@ -341,7 +336,6 @@ const Todo = (() => {
       <div style="flex:1;min-width:0">
         <div style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${U.esc(tpl.title)}</div>
         ${tpl.tag ? `<span class="tag gray" style="margin-top:3px">${U.esc(tpl.tag)}</span>` : ''}
-        ${datesTip}
       </div>
       <button class="btn btn-icon" data-act="tplUp" title="上移">↑</button>
       <button class="btn btn-icon" data-act="tplDown" title="下移">↓</button>
@@ -1362,37 +1356,20 @@ const Todo = (() => {
 
   function editTpl(tpl, after) {
     const isNew = !tpl;
-    tpl = tpl || { title: '', tag: '' };
-    const amPm = tpl.amPm || 'auto';
+    tpl = tpl || { title: '' };
     const mm = U.modal({
       title: isNew ? '新增每日模板' : '编辑模板',
       body: `<div class="field"><label>模板内容</label>
           <input class="input" id="f_t" value="${U.esc(tpl.title)}" placeholder="例如：给今天上课的家长发提醒"></div>
-        <div class="row">
-          <div class="field"><label>默认优先级（可选）</label><select class="input" id="f_p">
-            <option value="" ${tpl.priority == null ? 'selected' : ''}>不选</option>
-            ${P.map(p => `<option value="${p.v}" ${p.v === tpl.priority ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
-          <div class="field"><label>标签</label><input class="input" id="f_g" value="${U.esc(tpl.tag)}" placeholder="日常 / 家长沟通 / 财务"></div>
-        </div>
-        <div class="row">
-          <div class="field"><label>归属（上午 / 下午 / 不选）</label><select class="input" id="f_amPm">
-            <option value="auto" ${amPm === 'auto' ? 'selected' : ''}>不选（按时间自动）</option>
-            <option value="am" ${amPm === 'am' ? 'selected' : ''}>上午</option>
-            <option value="pm" ${amPm === 'pm' ? 'selected' : ''}>下午</option>
-          </select></div>
-          <div class="field"><label>时间（可选）</label><input type="time" class="input" id="f_time" value="${tpl.time || ''}"></div>
-        </div>
-        ${U.buildRepeatControl(tpl.repeat || 'never')}
+        ${U.buildTplRepeatControl(tpl.repeat || 'never')}
         <div class="field"><label>开始日期（可选，留空＝从今天起生效）</label><input type="date" class="input" id="f_from" value="${tpl.startDate || ''}"></div>
-        <p class="muted" style="font-size:11.5px">设了重复规则（每天 / 区间 / 周几 / 指定日期）的模板会在匹配的日子自动出现待办；「指定日期」也可在模板列表点「＋」一次导入全部所选日（过去的不生成）。没设规则的模板仍用「一键导入全部」手动添加。</p>`,
+        <p class="muted" style="font-size:11.5px">按星期重复：每 N 周在选中的星期几自动生成；指定日期：只在日历点选的日子生成（过去的不生成，也可在模板列表点「＋」一次导入全部）。什么都不选＝不重复，用「一键导入全部」手动添加。</p>`,
       onOk: b => {
         const title = U.$('#f_t', b).value.trim();
         if (!title) { U.toast('请填写模板内容', 'warn'); return false; }
+        // 只写用户能设置的字段；老模板已有的优先级/标签/归属/时间原样保留，不因编辑而丢失
         const o = {
-          title, priority: (() => { const pv = U.$('#f_p', b).value; return pv === '' ? null : +pv; })(), tag: U.$('#f_g', b).value.trim(),
-          repeat: U.readRepeatControl(b), startDate: U.$('#f_from', b).value || '',
-          amPm: U.$('#f_amPm', b).value || 'auto',
-          time: U.$('#f_time', b).value || ''
+          title, repeat: U.readTplRepeatControl(b), startDate: U.$('#f_from', b).value || ''
         };
         if (isNew) {
           const maxOrder = (DB.data.templates || []).reduce((m, x) => Math.max(m, x.order || 0), -1);
@@ -1402,7 +1379,7 @@ const Todo = (() => {
         if (after) after(); else render();
       }
     });
-    U.wireRepeatControl(mm.body, tpl.repeat || 'never');
+    U.wireTplRepeatControl(mm.body, tpl.repeat || 'never');
   }
 
   Views.todo = {

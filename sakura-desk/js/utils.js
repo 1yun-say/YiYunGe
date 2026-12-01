@@ -664,6 +664,170 @@ function editableSub(node, viewKey, fallback) {
     return { type: 'custom', unit, every, weekdays, end, until, count };
   }
 
+  /* ============ 每日模板库专用重复控件 ============
+   * 只保留两种：按星期重复（每 N 周 + 星期多选 + 结束条件）/ 指定日期（日历多选）。
+   * 与日程、提醒事项本体共用的完整重复控件彼此独立，互不影响。 */
+  const TPL_WD = [1, 2, 3, 4, 5, 6, 0];
+
+  function tplRepeatMode(v) {
+    // never 落在「指定日期」且一个都不选：读回仍是 never，老模板不会被误改成每周重复
+    if (v && v.type === 'custom' && v.unit === 'dates') return 'dates';
+    if (!v || v === 'never' || v.type === 'never') return 'dates';
+    return 'week';
+  }
+
+  function buildTplRepeatControl(value) {
+    const mode = tplRepeatMode(value);
+    const wdChips = TPL_WD.map(w => `<button type="button" class="wd-chip" data-w="${w}">${WD[w].slice(1)}</button>`).join('');
+    return `<div class="field"><label>重复</label>
+        <div class="rep-mode" id="tplRepMode">
+          <label class="rep-mode-opt"><input type="radio" name="tplRepMode" value="week" ${mode !== 'dates' ? 'checked' : ''}><span>按星期重复</span></label>
+          <label class="rep-mode-opt"><input type="radio" name="tplRepMode" value="dates" ${mode === 'dates' ? 'checked' : ''}><span>指定日期</span></label>
+        </div></div>
+      <div id="tplRepWeek" style="display:none">
+        <div class="row">
+          <div class="field"><label>每</label><input type="number" class="input" id="tplEvery" min="1" value="1" style="width:78px"></div>
+          <div class="field"><label>&nbsp;</label><span class="rep-unit-txt">周</span></div>
+        </div>
+        <div class="field"><label>在星期（可多选）</label><div class="wd-pick" id="tplWd">${wdChips}</div></div>
+        <div class="row">
+          <div class="field"><label>结束</label><select class="input" id="tplEnd">
+            <option value="never">永不</option><option value="until">直到某天</option><option value="count">共几次</option></select></div>
+          <div class="field" id="tplUntilWrap" style="display:none"><label>结束日期</label><input type="date" class="input" id="tplUntil"></div>
+          <div class="field" id="tplCountWrap" style="display:none"><label>次数</label><input type="number" class="input" id="tplCount" min="1" value="10" style="width:88px"></div>
+        </div>
+      </div>
+      <div id="tplRepDates" style="display:none">
+        <div class="rep-cal">
+          <div class="rep-cal-head">
+            <button type="button" class="rep-cal-nav" data-nav="-1" title="上个月">‹</button>
+            <span class="rep-cal-title" id="tplCalTitle"></span>
+            <button type="button" class="rep-cal-nav" data-nav="1" title="下个月">›</button>
+          </div>
+          <div class="rep-cal-grid" id="tplCalGrid"></div>
+        </div>
+        <div class="rep-cal-picked" id="tplPicked"></div>
+        <button type="button" class="btn btn-sm btn-ghost" id="tplCalClear" style="margin-top:6px">清空已选</button>
+      </div>`;
+  }
+
+  function wireTplRepeatControl(b, value) {
+    const modeWrap = $('#tplRepMode', b);
+    if (!modeWrap) return;
+    const weekBox = $('#tplRepWeek', b), datesBox = $('#tplRepDates', b);
+    const every = $('#tplEvery', b), wdBox = $('#tplWd', b);
+    const endSel = $('#tplEnd', b), untilWrap = $('#tplUntilWrap', b), countWrap = $('#tplCountWrap', b);
+    const until = $('#tplUntil', b), count = $('#tplCount', b);
+    const calTitle = $('#tplCalTitle', b), calGrid = $('#tplCalGrid', b), pickedBox = $('#tplPicked', b);
+
+    let picked = (value && value.type === 'custom' && value.unit === 'dates' && Array.isArray(value.dates))
+      ? value.dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice().sort() : [];
+    let calY, calM;
+    if (picked.length) { calY = +picked[picked.length - 1].slice(0, 4); calM = +picked[picked.length - 1].slice(5, 7); }
+    else { const t = new Date(); calY = t.getFullYear(); calM = t.getMonth() + 1; }
+
+    // 旧规则降级为「按星期重复」；never 落在「指定日期」且不选日期 → 读回 never，保持原状
+    const mode = tplRepeatMode(value);
+    const radio = modeWrap.querySelector('input[name="tplRepMode"][value="' + mode + '"]');
+    if (radio) radio.checked = true;
+
+    let wds = [];
+    if (mode === 'week') {
+      if (value && value.type === 'custom') {
+        if (Array.isArray(value.weekdays)) wds = value.weekdays.map(Number);
+        every.value = Math.max(1, +value.every || 1);
+        endSel.value = value.end || 'never';
+        if (value.until) until.value = value.until;
+        if (value.count) count.value = value.count;
+      } else {
+        const sv = typeof value === 'string' ? value : (value && value.type) || 'never';
+        if (sv === 'weekdays') wds = [1, 2, 3, 4, 5];
+        else if (sv === 'daily') wds = [0, 1, 2, 3, 4, 5, 6];
+        else { wds = [new Date().getDay()]; every.value = sv === 'biweekly' ? 2 : 1; }
+      }
+      if (!wds.length) wds = [new Date().getDay()];
+    }
+
+    const setPickText = () => { pickedBox.textContent = picked.length ? `已选 ${picked.length} 天：${picked.join('、')}` : '还没选日期'; };
+    function renderCal() {
+      calTitle.textContent = `${calY} 年 ${calM} 月`;
+      const first = new Date(calY, calM - 1, 1);
+      const startWd = (first.getDay() + 6) % 7;               // 周一=0 … 周日=6
+      const dim = new Date(calY, calM, 0).getDate();
+      let html = ['一', '二', '三', '四', '五', '六', '日'].map(w => `<span class="rep-cal-wd">${w}</span>`).join('');
+      for (let i = 0; i < startWd; i++) html += '<span class="rep-cal-cell empty"></span>';
+      for (let d = 1; d <= dim; d++) {
+        const iso = `${calY}-${pad(calM)}-${pad(d)}`;
+        const on = picked.indexOf(iso) >= 0;
+        html += `<button type="button" class="rep-cal-cell${on ? ' on' : ''}" data-date="${iso}" title="${iso}">${d}${on ? '<i></i>' : ''}</button>`;
+      }
+      calGrid.innerHTML = html;
+      setPickText();
+    }
+
+    function sync() {
+      const cur = modeWrap.querySelector('input[name="tplRepMode"]:checked');
+      const isDates = cur && cur.value === 'dates';
+      // 不用 :has()，老浏览器也能正确高亮当前选中项
+      modeWrap.querySelectorAll('.rep-mode-opt').forEach(l => {
+        const r = l.querySelector('input');
+        l.classList.toggle('on', !!(r && r.checked));
+      });
+      weekBox.style.display = isDates ? 'none' : 'block';
+      datesBox.style.display = isDates ? 'block' : 'none';
+      if (isDates) { untilWrap.style.display = 'none'; countWrap.style.display = 'none'; }
+      else {
+        untilWrap.style.display = endSel.value === 'until' ? 'block' : 'none';
+        countWrap.style.display = endSel.value === 'count' ? 'block' : 'none';
+      }
+    }
+    modeWrap.querySelectorAll('input[name="tplRepMode"]').forEach(r => { r.onchange = sync; });
+    endSel.onchange = sync;
+    wdBox.querySelectorAll('.wd-chip').forEach(c => {
+      c.classList.toggle('on', wds.indexOf(+c.dataset.w) >= 0);
+      c.onclick = () => c.classList.toggle('on');
+    });
+    datesBox.querySelectorAll('.rep-cal-nav').forEach(btn => {
+      btn.onclick = () => {
+        calM += +btn.dataset.nav;
+        if (calM > 12) { calM = 1; calY++; }
+        if (calM < 1) { calM = 12; calY--; }
+        renderCal();
+      };
+    });
+    calGrid.onclick = e => {
+      const cell = e.target.closest('.rep-cal-cell[data-date]');
+      if (!cell) return;
+      const iso = cell.dataset.date;
+      const i = picked.indexOf(iso);
+      if (i >= 0) { picked.splice(i, 1); cell.classList.remove('on'); const dot = cell.querySelector('i'); if (dot) dot.remove(); }
+      else { picked.push(iso); cell.classList.add('on'); cell.insertAdjacentHTML('beforeend', '<i></i>'); }
+      picked.sort();
+      setPickText();   // 只更新清单，不重绘 grid——否则当前点击的 cell 被替换，后续点击落空
+    };
+    const clearBtn = $('#tplCalClear', b);
+    if (clearBtn) clearBtn.onclick = () => { picked = []; renderCal(); };
+    renderCal();
+    sync();
+    b.__tplPicked = () => picked.slice();
+  }
+
+  function readTplRepeatControl(b) {
+    const m = $('#tplRepMode', b).querySelector('input[name="tplRepMode"]:checked');
+    if (m && m.value === 'dates') {
+      const get = b.__tplPicked;
+      const dates = typeof get === 'function' ? get() : [];
+      return dates.length ? { type: 'custom', unit: 'dates', dates: dates, end: 'never' } : 'never';
+    }
+    const every = Math.max(1, +$('#tplEvery', b).value || 1);
+    let weekdays = Array.from(b.querySelectorAll('#tplWd .wd-chip.on')).map(x => +x.dataset.w);
+    if (!weekdays.length) weekdays = [new Date().getDay()];
+    const end = $('#tplEnd', b).value;
+    const until = end === 'until' ? ($('#tplUntil', b).value || '') : '';
+    const count = end === 'count' ? Math.max(1, +$('#tplCount', b).value || 1) : 1;
+    return { type: 'custom', unit: 'week', every: every, weekdays: weekdays, end: end, until: until, count: count };
+  }
+
   return {
     pad, today, fmt, parse, addDays, addMonths, dow, mondayOf, weekDays, monthFirst, monthLast,
     yearFirst, yearLast, wdName, cnDate, between, daysDiff, t2m, m2t, safeT2m, uid, money, esc, el, $, $$,
@@ -671,6 +835,7 @@ function editableSub(node, viewKey, fallback) {
     editableSub, draggableSortable,
     monthDay, recurRuleOf, recurOccurrencesBetween, recurOccursOn, recurDescribe,
     buildRepeatControl, wireRepeatControl, readRepeatControl,
+    buildTplRepeatControl, wireTplRepeatControl, readTplRepeatControl,
     MS_PER_DAY, EXCEL_EPOCH
   };
 })();
