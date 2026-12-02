@@ -160,6 +160,16 @@ textarea.input{resize:vertical;min-height:70px;line-height:1.6}
 .rep-mode-opt input{accent-color:var(--pink-500);margin:0;flex:none}
 .rep-unit-txt{display:block;line-height:34px;font-size:13px;color:var(--ink-2)}
 
+/* 每日模板库 · 底部折叠「更多设置」（归属 / 时间，平时不占地方） */
+.tpl-more{margin:2px 0 10px;border-top:1px dashed var(--line-2);padding-top:8px}
+.tpl-more>summary{font-size:11.5px;color:var(--ink-3);cursor:pointer;list-style:none;
+  padding:6px 0;user-select:none}
+.tpl-more>summary::-webkit-details-marker,.tpl-more>summary::marker{display:none;content:''}
+.tpl-more>summary::before{content:'▸';margin-right:5px;font-size:10px;color:var(--ink-3)}
+.tpl-more[open]>summary::before{content:'▾'}
+.tpl-more[open]>.row{margin-top:10px}
+@media (max-width:560px){ .tpl-more>summary{padding:12px 0} }
+
 /* 自定义重复 · 指定日期：月历多选（每格等宽等高，第一排与日期排严格对齐） */
 .rep-cal{border:1px solid var(--line-2);border-radius:12px;background:var(--card);padding:10px;margin-top:4px}
 .rep-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}

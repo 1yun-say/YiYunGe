@@ -1357,19 +1357,38 @@ const Todo = (() => {
   function editTpl(tpl, after) {
     const isNew = !tpl;
     tpl = tpl || { title: '' };
+    const amPm = tpl.amPm || 'auto';
+    // 折叠行平时只显示「更多设置」；老模板若已设过归属/时间，把当前值写在小字里提示，免得以为丢了
+    const moreParts = [];
+    if (amPm === 'am' || amPm === 'pm') moreParts.push(amPm === 'am' ? '上午' : '下午');
+    if (tpl.time) moreParts.push(tpl.time);
+    const moreLabel = moreParts.length ? '更多设置（' + moreParts.join(' ') + '）' : '更多设置';
     const mm = U.modal({
       title: isNew ? '新增每日模板' : '编辑模板',
       body: `<div class="field"><label>模板内容</label>
           <input class="input" id="f_t" value="${U.esc(tpl.title)}" placeholder="例如：给今天上课的家长发提醒"></div>
         ${U.buildTplRepeatControl(tpl.repeat || 'never')}
         <div class="field"><label>开始日期（可选，留空＝从今天起生效）</label><input type="date" class="input" id="f_from" value="${tpl.startDate || ''}"></div>
-        <p class="muted" style="font-size:11.5px">按星期重复：每 N 周在选中的星期几自动生成；指定日期：只在日历点选的日子生成（过去的不生成，也可在模板列表点「＋」一次导入全部）。什么都不选＝不重复，用「一键导入全部」手动添加。</p>`,
+        <details class="tpl-more">
+          <summary>${U.esc(moreLabel)}</summary>
+          <div class="row">
+            <div class="field"><label>归属（上午 / 下午）</label><select class="input" id="f_amPm">
+              <option value="auto" ${amPm === 'auto' ? 'selected' : ''}>不选（按时间自动）</option>
+              <option value="am" ${amPm === 'am' ? 'selected' : ''}>上午</option>
+              <option value="pm" ${amPm === 'pm' ? 'selected' : ''}>下午</option>
+            </select></div>
+            <div class="field"><label>时间（可选）</label><input type="time" class="input" id="f_time" value="${U.esc(tpl.time || '')}"></div>
+          </div>
+        </details>
+        <p class="muted" style="font-size:11.5px">按星期重复：每 N 周在选中的星期几自动生成；指定日期：只在日历点选的日子生成（过去的不生成，也可在模板列表点「＋」一次导入全部）。什么都不选＝不重复，用「一键导入全部」手动添加。归属和时间在底部「更多设置」里，一般不填。</p>`,
       onOk: b => {
         const title = U.$('#f_t', b).value.trim();
         if (!title) { U.toast('请填写模板内容', 'warn'); return false; }
-        // 只写用户能设置的字段；老模板已有的优先级/标签/归属/时间原样保留，不因编辑而丢失
+        // 优先级/标签等老字段不写回，原样保留；归属/时间恢复为可编辑
         const o = {
-          title, repeat: U.readTplRepeatControl(b), startDate: U.$('#f_from', b).value || ''
+          title, repeat: U.readTplRepeatControl(b), startDate: U.$('#f_from', b).value || '',
+          amPm: U.$('#f_amPm', b).value || 'auto',
+          time: U.$('#f_time', b).value || ''
         };
         if (isNew) {
           const maxOrder = (DB.data.templates || []).reduce((m, x) => Math.max(m, x.order || 0), -1);
