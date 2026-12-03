@@ -150,8 +150,22 @@ const U = (() => {
     return { mask, body: bodyEl, close };
   }
 
-  function confirm(msg, onOk, okText = '确定') {
-    modal({ title: '请确认', body: `<p style="font-size:13.5px;line-height:1.8">${esc(msg)}</p>`, okText, onOk });
+  // opts.checkbox：可选附加勾选框（默认不勾），回调第一个参数为是否勾选。
+  // 不传 opts 时行为与原来完全一致，所有老调用不受影响。
+  function confirm(msg, onOk, okText = '确定', opts) {
+    const chkText = opts && opts.checkbox;
+    const extra = chkText
+      ? `<label class="conf-check"><input type="checkbox" id="confChk"><span>${esc(chkText)}</span></label>`
+      : '';
+    modal({
+      title: '请确认',
+      body: `<p style="font-size:13.5px;line-height:1.8">${esc(msg)}</p>${extra}`,
+      okText,
+      onOk: b => {
+        const checked = chkText ? !!(b.querySelector('#confChk') && b.querySelector('#confChk').checked) : false;
+        return onOk(checked);
+      }
+    });
   }
 
   function copy(text) {

@@ -160,6 +160,12 @@ textarea.input{resize:vertical;min-height:70px;line-height:1.6}
 .rep-mode-opt input{accent-color:var(--pink-500);margin:0;flex:none}
 .rep-unit-txt{display:block;line-height:34px;font-size:13px;color:var(--ink-2)}
 
+/* 确认弹窗里的可选勾选框（如删模板时顺带清未来事项） */
+.conf-check{display:flex;align-items:flex-start;gap:7px;margin-top:10px;padding:9px 10px;
+  border:1px solid var(--line-2);border-radius:9px;background:var(--pink-50,#fff8fb);
+  font-size:12px;line-height:1.6;color:var(--ink-2);cursor:pointer}
+.conf-check input{margin:2px 0 0;accent-color:var(--pink-500);flex:none}
+
 /* 每日模板库 · 底部折叠「更多设置」（归属 / 时间，平时不占地方） */
 .tpl-more{margin:2px 0 10px;border-top:1px dashed var(--line-2);padding-top:8px}
 .tpl-more>summary{font-size:11.5px;color:var(--ink-3);cursor:pointer;list-style:none;

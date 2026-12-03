@@ -160,6 +160,23 @@ const Todo = (() => {
     render();
   }
 
+  /* 删除模板时可选清除「今天及以后由它生成的、未完成」待办。
+   * 已完成的、过去的一律保留；逐条走 removeRecord 登记墓碑，避免跨端同步后又被拉回来。 */
+  function removeTplFutureItems(ids) {
+    const set = Array.isArray(ids) ? new Set(ids.map(String)) : new Set([String(ids)]);
+    const today = U.today();
+    const doomed = (DB.data.todos || []).filter(t =>
+      t && t.tplId && set.has(String(t.tplId)) && t.date >= today && !isDoneOnDay(t, t.date)
+    );
+    if (!doomed.length) return 0;
+    doomed.forEach(t => DB.removeRecord('todos', t.id));
+    // 模板都没了，它的跳过记录也一起清掉，免得留垃圾
+    if (Array.isArray(DB.data.skippedTemplateDays)) {
+      DB.data.skippedTemplateDays = DB.data.skippedTemplateDays.filter(s => !set.has(String(s.tplId)));
+    }
+    return doomed.length;
+  }
+
   /* 某条待办在某天是否已被标记为完成（重复任务按 completedDates 判定，普通任务按 status） */
   function isDoneOnDay(t, d) {
     const r = U.recurRuleOf(t.repeat, t.date);
@@ -856,9 +873,12 @@ const Todo = (() => {
         case 'useTpl': importTemplates([tpl.id]); break;
         case 'editTpl': editTpl(tpl); break;
         case 'delTpl':
-          U.confirm(`删除模板「${tpl.title}」？`, () => {
-            DB.removeRecord('templates', tpl.id); DB.save(); render();
-          }, '删除');
+          U.confirm(`删除模板「${tpl.title}」？`, (withFuture) => {
+            DB.removeRecord('templates', tpl.id);
+            const n = withFuture ? removeTplFutureItems([tpl.id]) : 0;
+            DB.save(); render();
+            U.toast(n ? `已删除模板及 ${n} 条未来事项` : '已删除模板', 'ok');
+          }, '删除', { checkbox: '同时删除今天及以后由它生成的、未完成的事项' });
           break;
         case 'addTpl': editTpl(null); break;
         /* ---- 每日模板库：批量删除 ---- */
@@ -877,13 +897,14 @@ const Todo = (() => {
         case 'tplDelSel': {
           const ids = [...tplSel];
           if (!ids.length) break;
-          U.confirm(`确定删除选中的 ${ids.length} 个模板？删除会跨端同步到其他设备`, () => {
+          U.confirm(`确定删除选中的 ${ids.length} 个模板？删除会跨端同步到其他设备`, (withFuture) => {
             ids.forEach(id => DB.removeRecord('templates', id));
+            const n = withFuture ? removeTplFutureItems(ids) : 0;
             DB.save();
             tplSel.clear(); tplSelMode = false;
             render();
-            U.toast(`已删除 ${ids.length} 个模板`, 'ok');
-          }, '删除');
+            U.toast(n ? `已删除 ${ids.length} 个模板及 ${n} 条未来事项` : `已删除 ${ids.length} 个模板`, 'ok');
+          }, '删除', { checkbox: '同时删除这些模板今天及以后生成的、未完成的事项' });
           break;
         }
         case 'tplUp':
