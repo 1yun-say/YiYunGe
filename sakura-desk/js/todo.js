@@ -1392,15 +1392,14 @@ const Todo = (() => {
         ${U.buildTplRepeatControl(tpl.repeat || 'never')}
         <details class="tpl-more">
           <summary>${U.esc(moreLabel)}</summary>
-          <div class="field"><label>开始日期（留空＝从今天起）</label><input type="date" class="input" id="f_from" value="${tpl.startDate || ''}"></div>
-          <div class="row">
-            <div class="field"><label>归属</label><select class="input" id="f_amPm">
+          <div class="field"><label>开始日期</label><input type="date" class="input" id="f_from" value="${tpl.startDate || ''}"></div>
+          <div class="field tpl-more-row"><label>归属 / 时间</label>
+            <div class="rep-inline"><select class="input" id="f_amPm">
               <option value="auto" ${amPm === 'auto' ? 'selected' : ''}>按时间自动</option>
               <option value="am" ${amPm === 'am' ? 'selected' : ''}>上午</option>
               <option value="pm" ${amPm === 'pm' ? 'selected' : ''}>下午</option>
-            </select></div>
-            <div class="field"><label>时间（可选）</label><input type="time" class="input" id="f_time" value="${U.esc(tpl.time || '')}"></div>
-          </div>
+            </select><input type="time" class="input" id="f_time" value="${U.esc(tpl.time || '')}"></div></div>
+          <button type="button" class="btn btn-sm btn-ghost" id="tplCalClear">清空已选日期</button>
         </details></div>`,
       onOk: b => {
         const title = U.$('#f_t', b).value.trim();

@@ -718,7 +718,6 @@ function editableSub(node, viewKey, fallback) {
           <div class="rep-cal-grid" id="tplCalGrid"></div>
         </div>
         <div class="rep-cal-picked" id="tplPicked"></div>
-        <button type="button" class="btn btn-sm btn-ghost" id="tplCalClear" style="margin-top:6px">清空已选</button>
       </div></div>`;
   }
 
