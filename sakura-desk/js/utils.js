@@ -693,23 +693,20 @@ function editableSub(node, viewKey, fallback) {
   function buildTplRepeatControl(value) {
     const mode = tplRepeatMode(value);
     const wdChips = TPL_WD.map(w => `<button type="button" class="wd-chip" data-w="${w}">${WD[w].slice(1)}</button>`).join('');
-    return `<div class="field"><label>重复</label>
+    return `<div class="tpl-form"><div class="field"><label>重复</label>
         <div class="rep-mode" id="tplRepMode">
           <label class="rep-mode-opt"><input type="radio" name="tplRepMode" value="week" ${mode !== 'dates' ? 'checked' : ''}><span>按星期重复</span></label>
           <label class="rep-mode-opt"><input type="radio" name="tplRepMode" value="dates" ${mode === 'dates' ? 'checked' : ''}><span>指定日期</span></label>
         </div></div>
       <div id="tplRepWeek" style="display:none">
-        <div class="row">
-          <div class="field"><label>每</label><input type="number" class="input" id="tplEvery" min="1" value="1" style="width:78px"></div>
-          <div class="field"><label>&nbsp;</label><span class="rep-unit-txt">周</span></div>
-        </div>
+        <div class="field"><label>重复周期</label>
+          <div class="rep-inline"><input type="number" class="input" id="tplEvery" min="1" value="1"><span class="rep-unit-txt">周一次</span></div></div>
         <div class="field"><label>在星期（可多选）</label><div class="wd-pick" id="tplWd">${wdChips}</div></div>
-        <div class="row">
-          <div class="field"><label>结束</label><select class="input" id="tplEnd">
-            <option value="never">永不</option><option value="until">直到某天</option><option value="count">共几次</option></select></div>
-          <div class="field" id="tplUntilWrap" style="display:none"><label>结束日期</label><input type="date" class="input" id="tplUntil"></div>
-          <div class="field" id="tplCountWrap" style="display:none"><label>次数</label><input type="number" class="input" id="tplCount" min="1" value="10" style="width:88px"></div>
-        </div>
+        <div class="field"><label>结束</label>
+          <div class="rep-end"><select class="input" id="tplEnd">
+            <option value="never">永不</option><option value="until">直到某天</option><option value="count">共几次</option></select>
+            <input type="date" class="input" id="tplUntil" style="display:none">
+            <input type="number" class="input" id="tplCount" min="1" value="10" style="display:none"></div></div>
       </div>
       <div id="tplRepDates" style="display:none">
         <div class="rep-cal">
@@ -722,7 +719,7 @@ function editableSub(node, viewKey, fallback) {
         </div>
         <div class="rep-cal-picked" id="tplPicked"></div>
         <button type="button" class="btn btn-sm btn-ghost" id="tplCalClear" style="margin-top:6px">清空已选</button>
-      </div>`;
+      </div></div>`;
   }
 
   function wireTplRepeatControl(b, value) {
@@ -730,8 +727,8 @@ function editableSub(node, viewKey, fallback) {
     if (!modeWrap) return;
     const weekBox = $('#tplRepWeek', b), datesBox = $('#tplRepDates', b);
     const every = $('#tplEvery', b), wdBox = $('#tplWd', b);
-    const endSel = $('#tplEnd', b), untilWrap = $('#tplUntilWrap', b), countWrap = $('#tplCountWrap', b);
-    const until = $('#tplUntil', b), count = $('#tplCount', b);
+    const endSel = $('#tplEnd', b), untilWrap = $('#tplUntil', b), countWrap = $('#tplCount', b);
+    const until = untilWrap, count = countWrap;
     const calTitle = $('#tplCalTitle', b), calGrid = $('#tplCalGrid', b), pickedBox = $('#tplPicked', b);
 
     let picked = (value && value.type === 'custom' && value.unit === 'dates' && Array.isArray(value.dates))

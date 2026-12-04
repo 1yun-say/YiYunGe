@@ -140,7 +140,15 @@ body.public .secret{display:none!important}
 .input:focus{background:#fff;border-color:var(--pink-400);box-shadow:0 0 0 3px rgba(255,147,182,.2)}
 textarea.input{resize:vertical;min-height:70px;line-height:1.6}
 .row{display:flex;gap:12px}
-.row>*{flex:1}
+.row>*{flex:1;min-width:0}
+/* 弹窗内表单收紧：去掉横向溢出，字段不留半行空格 */
+.modal-b .field{margin-bottom:9px}
+.modal-b input,.modal-b select,.modal-b textarea{max-width:100%;min-width:0}
+.tpl-form .rep-inline{display:flex;align-items:center;gap:7px}
+.tpl-form .rep-inline .input{width:74px;flex:none}
+.tpl-form .rep-inline .rep-unit-txt{line-height:1}
+.rep-end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rep-end>*{flex:1 1 130px;min-width:0}
 
 /* 自定义重复：星期多选（此前无样式，按钮裸渲染、选中态不可见） */
 .wd-pick{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
@@ -478,7 +486,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .modal-h{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;
   background:linear-gradient(120deg,var(--pink-100),var(--pink-50))}
 .modal-h h3{font-size:16px}
-.modal-b{padding:18px 20px;overflow:auto}
+.modal-b{padding:18px 20px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .modal-f{padding:13px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:9px;background:var(--pink-50)}
 
 /* 导出日程勾选弹窗 */
