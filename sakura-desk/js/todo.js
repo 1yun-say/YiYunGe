@@ -312,6 +312,45 @@ const Todo = (() => {
     if (changed) DB.save();
   }
 
+  /* 全量展开模板实例：任何页面进入前调用，保证日历 / 主页 / 待办看到同一批实例。
+   * 根因背景（v2.16.4 之前）：实例只在移动待办页按「可见 7 天」生成，日历页只读 todos
+   * 不生成 → 指定日期模板建好后点日历没点，必须先把提醒事项切到那天才出现。
+   * - 指定日期模板：生成所有 >= 今天的选定日（选了哪天就该有哪天，不受窗口限制）
+   * - 重复模板：生成 [今天, 今天+60 天] 内的发生日，覆盖日历翻月查看
+   * 幂等：按 tplId+date 去重、跳过日不生成；只在真的新增时保存。 */
+  function ensureAllTemplateInstances() {
+    let changed = false;
+    if (cleanupSkippedInstances()) changed = true;
+    const todayStr = U.today();
+    const horizon = U.addDays(todayStr, 60);
+    (DB.data.templates || []).forEach(tpl => {
+      if (!tpl.repeat || tpl.repeat === 'never') return;
+      const start = tpl.startDate || todayStr;
+      const rule = U.recurRuleOf(tpl.repeat, start);
+      if (rule.type === 'never') return;
+      const isDates = (rule.type === 'custom' && rule.unit === 'dates');
+      let days;
+      if (isDates) {
+        days = (rule.dates || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= todayStr);
+      } else {
+        days = U.recurOccurrencesBetween(rule, todayStr, horizon);
+      }
+      days.forEach(d => {
+        if (d < todayStr) return;
+        if (DB.data.skippedTemplateDays && DB.data.skippedTemplateDays.some(s => s.tplId === tpl.id && s.date === d)) return;
+        if (DB.data.todos.some(t => t.tplId === tpl.id && t.date === d)) return;
+        DB.data.todos.push({
+          id: 'tpli_' + tpl.id + '_' + d, title: tpl.title, note: '',
+          tag: tpl.tag || '', date: d, time: tpl.time || '', status: 'pending', doneAt: null,
+          slot: slotOfTemplate(tpl), tplId: tpl.id, createdAt: Date.now(), order: Date.now()
+        });
+        changed = true;
+      });
+    });
+    if (changed) DB.save();
+    return changed;
+  }
+
   /* 移动端：在指定日期的行内输入框回车，生成一条待办（备忘录式，无弹窗） */
   function quickAddDay(d, value) {
     const { title, note } = splitTitleNote(value);
@@ -1232,6 +1271,11 @@ const Todo = (() => {
                   DB.data.skippedTemplateDays = Array.isArray(DB.data.skippedTemplateDays) ? DB.data.skippedTemplateDays : [];
                   if (!DB.data.skippedTemplateDays.some(s => s.tplId === x.tplId && s.date === x.date))
                     DB.data.skippedTemplateDays.push({ tplId: x.tplId, date: x.date });
+                  // 关键：跨天拖走的模板实例已脱离模板管理，必须删掉 tplId，
+                  // 否则若目标日期 d 恰好在 skippedTemplateDays 里（此前删过那天的模板实例），
+                  // cleanupSkippedInstances 会把刚拖过来的这条当成「该跳过的模板实例」删掉 →
+                  // 表现为「昨天的未完成事项拉到今天突然消失」（v2.16.5 修复，同 pullOne）。
+                  delete x.tplId;
                 }
                 x.date = d;
               }
@@ -1415,6 +1459,9 @@ const Todo = (() => {
           DB.data.templates.push(Object.assign({ id: U.uid('tpl'), order: maxOrder + 1 }, o));
         } else Object.assign(tpl, o);
         DB.save();
+        // 存完模板立即全量展开：保证紧接着点日历时，指定日期 / 重复规则的实例已经落库，
+        // 不必先手动把提醒事项切到那天才生成（v2.16.5 修复「日历没点」）。
+        ensureAllTemplateInstances();
         if (after) after(); else render();
       }
     });
@@ -1434,5 +1481,5 @@ const Todo = (() => {
     }
   };
 
-  return { checkAuto, pendingCount, P, pInfo, STATUS, sInfo, cycle, add, addNew, ofDate, render, editTodo, importTemplates, editTpl, slotOfTemplate, defaultSlot, cleanupInstances: cleanupSkippedInstances };
+  return { checkAuto, pendingCount, P, pInfo, STATUS, sInfo, cycle, add, addNew, ofDate, render, editTodo, importTemplates, editTpl, slotOfTemplate, defaultSlot, cleanupInstances: cleanupSkippedInstances, ensureAllTemplateInstances };
 })();

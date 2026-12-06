@@ -38,6 +38,12 @@ const App = (() => {
     if (typeof Todo !== 'undefined' && Todo.cleanupInstances) {
       try { Todo.cleanupInstances(); } catch (_) {}
     }
+    // 任何页面进入前全量展开模板实例（含指定日期 / 重复规则），保证日历 / 主页 / 待办
+    // 看到同一批实例：否则日历只读 todos 不生成，指定日期模板建好后点日历没点。
+    // 幂等去重 + 只在新增时保存，切页开销可忽略。
+    if (typeof Todo !== 'undefined' && Todo.ensureAllTemplateInstances) {
+      try { Todo.ensureAllTemplateInstances(); } catch (_) {}
+    }
     Views[r].render(v);
     // 移动端切换路由后回到顶部
     if (U.isMobile()) window.scrollTo(0, 0);
