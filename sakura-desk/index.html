@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
 <title>逸云阁 · Yiyun Ge</title>
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=2.16.5">
+<link rel="stylesheet" href="css/style.css?v=2.17.0">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -62,6 +62,7 @@
       <a class="nav-item" data-route="dashboard"><svg class="ico"><use href="#i-home"/></svg><span>主页</span></a>
       <a class="nav-item" data-route="calendar"><svg class="ico"><use href="#i-cal"/></svg><span>日历</span></a>
       <a class="nav-item" data-route="todo"><svg class="ico"><use href="#i-check"/></svg><span>提醒事项</span><b class="badge" id="navTodoBadge"></b></a>
+      <a class="nav-item" data-route="stats"><svg class="ico"><use href="#i-search"/></svg><span>完成统计</span></a>
       <div class="nav-group">教务</div>
       <a class="nav-item" data-route="students"><svg class="ico"><use href="#i-user"/></svg><span>学员档案</span></a>
       <a class="nav-item" data-route="teachers"><svg class="ico"><use href="#i-user"/></svg><span>老师名册</span></a>
@@ -102,24 +103,25 @@
 <div id="modalRoot"></div>
 <div id="toastRoot" class="toast-root"></div>
 
-<script src="js/utils.js?v=2.16.5"></script>
-<script src="js/store.js?v=2.16.5"></script>
-<script src="js/sync.js?v=2.16.5"></script>
-<script src="js/todo.js?v=2.16.5"></script>
-<script src="js/students.js?v=2.16.5"></script>
-<script src="js/teachers.js?v=2.16.5"></script>
-<script src="js/schedule.js?v=2.16.5"></script>
-<script src="js/finance.js?v=2.16.5"></script>
+<script src="js/utils.js?v=2.17.0"></script>
+<script src="js/store.js?v=2.17.0"></script>
+<script src="js/sync.js?v=2.17.0"></script>
+<script src="js/todo.js?v=2.17.0"></script>
+<script src="js/students.js?v=2.17.0"></script>
+<script src="js/teachers.js?v=2.17.0"></script>
+<script src="js/schedule.js?v=2.17.0"></script>
+<script src="js/finance.js?v=2.17.0"></script>
 <!-- 离线版专用大库：线上版不在此预加载（改为按需懒加载以加速首屏），仅供 build-offline.js 内联进离线单文件 -->
 <!-- OFFLINE_LIBS js/html2canvas.min.js js/xlsx.full.min.js -->
-<script src="js/commission-import.js?v=2.16.5"></script>
-<script src="js/phrases.js?v=2.16.5"></script>
-<script src="js/calendar.js?v=2.16.5"></script>
-<script src="js/dashboard.js?v=2.16.5"></script>
-<script src="js/settings.js?v=2.16.5"></script>
-<script src="js/extra.js?v=2.16.5"></script>
-<script src="js/pwa.js?v=2.16.5"></script>
-<script src="js/register-sw.js?v=2.16.5"></script>
-<script src="js/app.js?v=2.16.5"></script>
+<script src="js/commission-import.js?v=2.17.0"></script>
+<script src="js/phrases.js?v=2.17.0"></script>
+<script src="js/calendar.js?v=2.17.0"></script>
+<script src="js/dashboard.js?v=2.17.0"></script>
+<script src="js/settings.js?v=2.17.0"></script>
+<script src="js/extra.js?v=2.17.0"></script>
+<script src="js/stats.js?v=2.17.0"></script>
+<script src="js/pwa.js?v=2.17.0"></script>
+<script src="js/register-sw.js?v=2.17.0"></script>
+<script src="js/app.js?v=2.17.0"></script>
 </body>
 </html>

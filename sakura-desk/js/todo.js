@@ -127,7 +127,7 @@ const Todo = (() => {
   }
 
   function importTemplates(ids) {
-    let n = 0;
+    let n = 0, past = 0, exists = 0, auto = 0, restored = 0;
     const base = Date.now();
     sortTemplates().forEach((tpl, i) => {
       if (ids && !ids.includes(tpl.id)) return;
@@ -138,25 +138,44 @@ const Todo = (() => {
         const todayStr = U.today();
         let added = 0;
         dates.forEach((d, j) => {
-          if (d < todayStr) return;                        // 过去的不生成
-          if (DB.data.skippedTemplateDays && DB.data.skippedTemplateDays.some(s => s.tplId === tpl.id && s.date === d)) return;
+          if (d < todayStr) { past++; return; }            // 过去的不生成
           const instId = 'tpli_' + tpl.id + '_' + d;
-          if (DB.data.todos.some(t => t.id === instId || (t.tplId === tpl.id && t.date === d))) return;
+          if (DB.data.todos.some(t => t.id === instId || (t.tplId === tpl.id && t.date === d))) { exists++; return; }
+          // 用户主动点「导入」＝明确要恢复这一天。此前若因删除/拖拽把它记进了「跳过名单」，
+          // 这里解除该日期的跳过标记，否则会永远导不回来（v2.16.6 修复）。自动展开仍尊重跳过名单。
+          if (Array.isArray(DB.data.skippedTemplateDays)) {
+            const before = DB.data.skippedTemplateDays.length;
+            DB.data.skippedTemplateDays = DB.data.skippedTemplateDays.filter(s => !(s.tplId === tpl.id && s.date === d));
+            if (DB.data.skippedTemplateDays.length !== before) restored++;
+          }
           add({ id: instId, title: tpl.title, tag: tpl.tag, tplId: tpl.id, date: d, time: tpl.time || '', slot: slotOfTemplate(tpl), order: base + i * 100 + j });
           added++;
         });
         n += added;
         return;
       }
-      if (tpl.repeat && tpl.repeat !== 'never') return;   // 其他已设重复规则的模板会自动生成，不再手动导入
+      if (tpl.repeat && tpl.repeat !== 'never') { auto++; return; }  // 设了重复的模板会自动生成，无需手动导入
       // 确定性 id「tpli_<tplId>_<date>」：跨端一致，导入与自动实例共用同一 id → 不会重复；
       // 双重去重：按 id 或按 tplId+date，兼容旧版随机 id 的遗留数据。
       const instId = 'tpli_' + tpl.id + '_' + curDate;
-      if (DB.data.todos.some(t => t.id === instId || (t.tplId === tpl.id && t.date === curDate))) return;
+      if (DB.data.todos.some(t => t.id === instId || (t.tplId === tpl.id && t.date === curDate))) { exists++; return; }
+      // 同上：主动导入即恢复这一天
+      if (Array.isArray(DB.data.skippedTemplateDays)) {
+        const before = DB.data.skippedTemplateDays.length;
+        DB.data.skippedTemplateDays = DB.data.skippedTemplateDays.filter(s => !(s.tplId === tpl.id && s.date === curDate));
+        if (DB.data.skippedTemplateDays.length !== before) restored++;
+      }
       add({ id: instId, title: tpl.title, tag: tpl.tag, tplId: tpl.id, date: curDate, time: tpl.time || '', slot: slotOfTemplate(tpl), order: base + i });
       n++;
     });
-    U.toast(n ? `已导入 ${n} 条模板任务` : '今天已经导入过了', n ? 'ok' : 'warn');
+    // 说清楚为什么没导入，别再用一句含糊的「今天已经导入过了」糊弄人
+    let msg;
+    if (n) msg = `已导入 ${n} 条${restored ? `（其中 ${restored} 条是找回来的）` : ''}`;
+    else if (auto && !past && !exists) msg = '这些模板设了重复，到日期会自动出现，不用手动导入';
+    else if (past && !exists) msg = '所选日期都在今天以前，过去的不生成';
+    else if (exists) msg = '这些事项已经在列表里了，没有重复添加';
+    else msg = '暂时没有可导入的日期';
+    U.toast(msg, n ? 'ok' : 'warn');
     render();
   }
 
@@ -694,6 +713,7 @@ const Todo = (() => {
           <button class="btn btn-icon" data-act="prevDay" title="前一天">&#8249;</button>
           <input type="date" class="input" id="tdDate" value="${curDate}">
           <button class="btn btn-icon" data-act="nextDay" title="后一天">&#8250;</button>
+          <button class="btn btn-icon" data-act="openStats" title="完成统计"><svg class="ico"><use href="#i-search"/></svg></button>
           ${isToday ? '' : '<button class="btn btn-sm btn-ghost" data-act="backToday">回到今天</button>'}
         </div>
       </div>
@@ -794,6 +814,7 @@ const Todo = (() => {
         }
         case 'prevDay': curDate = U.addDays(curDate, -1); render(); break;
         case 'nextDay': curDate = U.addDays(curDate, 1); render(); break;
+        case 'openStats': if (window.Stats) window.Stats.open(); break;
         case 'backToday': curDate = U.today(); render(); break;
         case 'quickAdd': doQuickAdd(root); break;
         case 'toggle': toggleTodo(t, item); break;
