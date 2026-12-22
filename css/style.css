@@ -1425,3 +1425,18 @@ body.night .pwa-banner-txt{ color:#ffc2d6; }
   .st-summary{font-size:12px;padding:8px 10px}
 }
 body.night .st-cell.done{background:linear-gradient(135deg,var(--card),var(--pink-50))}
+
+/* ===== 清理过去未完成（v2.17.2）===== */
+.cl-wrap{min-width:0}
+.cl-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.cl-count{font-size:13px;color:var(--ink-2)}
+.cl-list{max-height:56vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+.cl-day{margin-bottom:14px}
+.cl-day-h{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;
+  color:var(--ink-2);padding:5px 8px;background:var(--pink-50);border-radius:8px;margin-bottom:5px}
+.cl-row{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--line);
+  border-radius:9px;margin-bottom:4px;cursor:pointer;background:#fff}
+.cl-row:hover{border-color:var(--pink-300)}
+.cl-txt{flex:1;min-width:0;font-size:13px;color:var(--ink-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-time{font-size:11px;color:var(--ink-3);flex:none}
+body.night .cl-row{background:var(--card)}

@@ -123,12 +123,24 @@ const Stats = (() => {
     render();
   }
 
+  /* 格子窄，标题从开头截断会把关键词藏在后面（如「24:00前睡觉」只看到 24:0…）。
+     有关键词时优先显示关键词及其后几个字，保证看到的是自己搜的那个词。 */
+  function shownTitle(title) {
+    const t = String(title || '');
+    const k = String(keyword || '').trim();
+    if (!k) return t;
+    const i = t.toLowerCase().indexOf(k.toLowerCase());
+    if (i < 0) return t;
+    const hit = t.slice(i, i + k.length);
+    const tail = t.slice(i + k.length, i + k.length + 6);
+    return (i > 0 ? '…' : '') + hit + tail;
+  }
   function cellHTML(c) {
     const done = c.count > 0;
     const cls = ['st-cell', done ? 'done' : '', (c.isToday || c.isCurrent) ? 'today' : '', c.out ? 'out' : ''].filter(Boolean).join(' ');
     const max = mode === 'month' ? 2 : mode === 'year' ? 3 : 4;
     const listed = c.items.slice(0, max).map(it =>
-      `<div class="st-item" title="${U.esc(it.title)}"><i></i><span>${U.esc(it.title)}${it.n > 1 ? ' ×' + it.n : ''}</span></div>`).join('');
+      `<div class="st-item" title="${U.esc(it.title)}"><i></i><span>${U.esc(shownTitle(it.title))}${it.n > 1 ? ' ×' + it.n : ''}</span></div>`).join('');
     const more = c.items.length > max ? `<div class="st-more">还有 ${c.items.length - max} 条</div>` : '';
     return `<div class="${cls}" data-day="${c.key}">
       <div class="st-cell-n">${c.sub ? `<span class="st-cell-wd">${U.esc(c.sub)}</span>` : ''}${c.label}${done ? `<span class="st-cell-badge">${c.count}</span>` : ''}</div>

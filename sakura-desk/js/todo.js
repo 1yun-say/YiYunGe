@@ -392,6 +392,63 @@ const Todo = (() => {
       return t.date < today;
     });
   }
+  /* 清理过去未完成：只列「今天以前 / 待处理 / 非重复」的一次性事项。
+     默认一条不勾，支持逐条挑或一键全选；确认后逐条走 DB.removeRecord 登记墓碑，
+     防止云同步后又被拉回来。重复任务、已完成、今天的、日程、模板本身都不碰。 */
+  function openCleanupPast() {
+    const list = computeOverdue().slice().sort((a, b) =>
+      b.date.localeCompare(a.date) || (a.order || 0) - (b.order || 0));
+    if (!list.length) { U.toast('没有需要清理的过去未完成事项', 'warn'); return; }
+    const groups = [];
+    list.forEach(t => {
+      let g = groups.find(x => x.date === t.date);
+      if (!g) { g = { date: t.date, items: [] }; groups.push(g); }
+      g.items.push(t);
+    });
+    const body = `<div class="cl-wrap">
+      <div class="cl-bar">
+        <span class="cl-count" id="clCount">共 ${list.length} 条，已选 0 条</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-ghost" data-cl="all">全选</button>
+          <button class="btn btn-sm btn-ghost" data-cl="none">全不选</button>
+        </div>
+      </div>
+      <div class="cl-list">${groups.map(g => `
+        <div class="cl-day">
+          <div class="cl-day-h"><span>${U.cnDate(g.date)} ${U.wdName(g.date)}</span><span>${g.items.length} 条</span></div>
+          ${g.items.map(t => `<label class="cl-row">
+            <input type="checkbox" class="cl-chk" value="${U.esc(t.id)}">
+            <span class="cl-txt">${U.esc(t.title)}</span>
+            ${t.time ? `<span class="cl-time">${U.esc(t.time)}</span>` : ''}
+          </label>`).join('')}
+        </div>`).join('')}</div>
+    </div>`;
+    const m = U.modal({
+      title: '清理过去未完成', body, okText: '删除选中', wide: true,
+      onOk: b => {
+        const checked = Array.from(b.querySelectorAll('.cl-chk:checked')).map(c => c.value);
+        if (!checked.length) { U.toast('先勾上要删的事项', 'warn'); return false; }
+        const set = new Set(checked);
+        list.filter(t => set.has(t.id)).forEach(t => DB.removeRecord('todos', t.id));
+        render(); App.refreshBadge();
+        U.toast(`已清理 ${checked.length} 条过去未完成事项`, 'ok');
+      }
+    });
+    const upd = () => {
+      const n = m.body.querySelectorAll('.cl-chk:checked').length;
+      const c = m.body.querySelector('#clCount');
+      if (c) c.textContent = `共 ${list.length} 条，已选 ${n} 条`;
+      const ok = m.mask.querySelector('[data-ok]');
+      if (ok) ok.textContent = n ? `删除选中 ${n} 条` : '删除选中';
+    };
+    m.body.addEventListener('change', upd);
+    m.body.querySelectorAll('[data-cl]').forEach(btn => btn.onclick = () => {
+      const on = btn.dataset.cl === 'all';
+      m.body.querySelectorAll('.cl-chk').forEach(c => { c.checked = on; });
+      upd();
+    });
+    upd();
+  }
   /* 每日模板库：单条模板 chip（支持批量删除选择模式） */
   function tplChipHTML(tpl, selMode, selected) {
     const color = 'var(--ink-3)';   // 优先级分类已改为可选：模板卡圆点统一中性灰
@@ -507,6 +564,7 @@ const Todo = (() => {
             <div style="display:flex;gap:6px">
               <button class="btn btn-sm btn-ghost" data-act="ignoreOverdue">忽略全部</button>
               <button class="btn btn-sm btn-ghost" data-act="pullOverdue">全部拉到今天</button>
+              <button class="btn btn-sm btn-ghost" data-act="cleanupPast">清理旧未完成</button>
             </div></div>
           <div class="todo-list">${overdue.map(t => overdueRowHTML(t)).join('')}</div>
         </div>` : ''}
@@ -723,6 +781,7 @@ const Todo = (() => {
           <div style="display:flex;gap:6px">
             <button class="btn btn-sm btn-ghost" data-act="ignoreOverdue">忽略全部</button>
             <button class="btn btn-sm btn-ghost" data-act="pullOverdue">全部拉到今天</button>
+            <button class="btn btn-sm btn-ghost" data-act="cleanupPast">清理旧未完成</button>
           </div></div>
         <div class="todo-list">${overdue.map(t => overdueRowHTML(t)).join('')}</div>
       </div>` : ''}
@@ -904,6 +963,7 @@ const Todo = (() => {
           DB.save(); curDate = today; render(); U.toast(`已拉 ${n} 条到今天`);
           break;
         }
+        case 'cleanupPast': openCleanupPast(); break;
         case 'ignoreOverdue': {
           // 一键忽略全部遗留：批量标记为今日无法完成（带确认，防止误点）
           const before = computeOverdue().length;
@@ -1502,5 +1562,5 @@ const Todo = (() => {
     }
   };
 
-  return { checkAuto, pendingCount, P, pInfo, STATUS, sInfo, cycle, add, addNew, ofDate, render, editTodo, importTemplates, editTpl, slotOfTemplate, defaultSlot, cleanupInstances: cleanupSkippedInstances, ensureAllTemplateInstances };
+  return { checkAuto, pendingCount, P, pInfo, STATUS, sInfo, cycle, add, addNew, ofDate, render, editTodo, importTemplates, editTpl, openCleanupPast, slotOfTemplate, defaultSlot, cleanupInstances: cleanupSkippedInstances, ensureAllTemplateInstances };
 })();
