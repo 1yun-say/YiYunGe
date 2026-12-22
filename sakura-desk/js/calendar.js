@@ -447,7 +447,10 @@ const Calendar = (() => {
         </div>
         <div class="cal-month-grid">
           ${cells.map(dt => {
-            const evs = eventsOf(dt), tds = todosOf(dt);
+            const evs = eventsOf(dt);
+            // 已拉到今天 / 已忽略后留在旧日期上的 blocked 记录，不再在月视图画点；
+            // 否则「昨天没遗留」但日历上还是好几天都挂着小点，越攒越多。
+            const tds = todosOf(dt).filter(x => !(x.status === 'blocked' && dt < today));
             const out = dt.slice(0, 7) !== mm;
             return `<div class="cal-month-cell ${out?'out':''} ${dt===today?'today':''} ${dt===anchor?'sel':''}" data-day="${dt}">
               <div class="cal-month-dn">${+dt.slice(8)}</div>

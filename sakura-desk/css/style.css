@@ -1440,3 +1440,26 @@ body.night .st-cell.done{background:linear-gradient(135deg,var(--card),var(--pin
 .cl-txt{flex:1;min-width:0;font-size:13px;color:var(--ink-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cl-time{font-size:11px;color:var(--ink-3);flex:none}
 body.night .cl-row{background:var(--card)}
+
+/* ===== 日历月视图：拉开间距、去掉发光阴影，更清爽舒展（v2.17.2）===== */
+.cal-month-head{gap:7px;margin-bottom:2px}
+.cal-month-wd{font-size:12px;padding:6px 0}
+.cal-month-grid{gap:7px}
+.cal-month-cell{min-height:106px;padding:7px 7px 6px;border-radius:12px}
+.cal-month-cell.today{background:#fff8fb;box-shadow:none;border:2px solid var(--pink-400);padding:6px 6px 5px}
+.cal-month-cell.sel{background:#ffe8f0}
+.cal-month-events{gap:3px}
+.cal-month-ev{height:20px;font-size:11px;padding:1px 6px}
+.cal-month-more{font-size:10.5px;padding:1px 6px}
+@media (max-width:640px){
+  .cal-month-head{gap:5px}
+  .cal-month-wd{font-size:11px;padding:6px 0 4px}
+  .cal-month-grid{gap:5px}
+  .cal-month-cell{min-height:66px!important;padding:5px 4px 6px!important;border-radius:11px!important}
+  .cal-month-cell.today{padding:4px 3px 5px!important}
+  .cal-month-dn{font-size:12px!important;padding-left:2px}
+  .cal-month-dots{justify-content:flex-start;padding:5px 4px 0;gap:4px}
+  .cal-month-dots i{width:6px;height:6px}
+  .cal-month-dots span{font-size:10px}
+}
+body.night .cal-month-cell.today{background:var(--card)}

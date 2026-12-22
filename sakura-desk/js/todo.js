@@ -392,13 +392,21 @@ const Todo = (() => {
       return t.date < today;
     });
   }
-  /* 清理过去未完成：只列「今天以前 / 待处理 / 非重复」的一次性事项。
+  /* 清理旧事项：列「今天以前 / 还没打勾 / 非重复」的一次性事项。
+     含被「拉到今天」或「忽略」后留在旧日期上的 blocked 记录——它们仍会在日历上画点，
+     往往是「昨天没有遗留、日历却好几天都有点」的真正来源。
      默认一条不勾，支持逐条挑或一键全选；确认后逐条走 DB.removeRecord 登记墓碑，
      防止云同步后又被拉回来。重复任务、已完成、今天的、日程、模板本身都不碰。 */
   function openCleanupPast() {
-    const list = computeOverdue().slice().sort((a, b) =>
-      b.date.localeCompare(a.date) || (a.order || 0) - (b.order || 0));
-    if (!list.length) { U.toast('没有需要清理的过去未完成事项', 'warn'); return; }
+    const today = U.today();
+    const list = DB.data.todos.filter(t => {
+      if (!t || t.date >= today) return false;
+      if (t.status !== 'pending' && t.status !== 'blocked') return false;
+      const r = U.recurRuleOf(t.repeat, t.date);
+      if (r && r.type !== 'never') return false;
+      return !isDoneOnDay(t, t.date);
+    }).sort((a, b) => b.date.localeCompare(a.date) || (a.order || 0) - (b.order || 0));
+    if (!list.length) { U.toast('没有需要清理的旧事项', 'warn'); return; }
     const groups = [];
     list.forEach(t => {
       let g = groups.find(x => x.date === t.date);
@@ -424,14 +432,14 @@ const Todo = (() => {
         </div>`).join('')}</div>
     </div>`;
     const m = U.modal({
-      title: '清理过去未完成', body, okText: '删除选中', wide: true,
+      title: '清理旧事项', body, okText: '删除选中', wide: true,
       onOk: b => {
         const checked = Array.from(b.querySelectorAll('.cl-chk:checked')).map(c => c.value);
         if (!checked.length) { U.toast('先勾上要删的事项', 'warn'); return false; }
         const set = new Set(checked);
         list.filter(t => set.has(t.id)).forEach(t => DB.removeRecord('todos', t.id));
         render(); App.refreshBadge();
-        U.toast(`已清理 ${checked.length} 条过去未完成事项`, 'ok');
+        U.toast(`已清理 ${checked.length} 条旧事项`, 'ok');
       }
     });
     const upd = () => {
@@ -564,7 +572,6 @@ const Todo = (() => {
             <div style="display:flex;gap:6px">
               <button class="btn btn-sm btn-ghost" data-act="ignoreOverdue">忽略全部</button>
               <button class="btn btn-sm btn-ghost" data-act="pullOverdue">全部拉到今天</button>
-              <button class="btn btn-sm btn-ghost" data-act="cleanupPast">清理旧未完成</button>
             </div></div>
           <div class="todo-list">${overdue.map(t => overdueRowHTML(t)).join('')}</div>
         </div>` : ''}
@@ -576,6 +583,7 @@ const Todo = (() => {
               <button class="btn btn-icon" data-act="prevDay" title="前一天">&#8249;</button>
               <input type="date" class="input" style="width:150px;padding:5px 8px" id="tdDate" value="${curDate}">
               <button class="btn btn-icon" data-act="nextDay" title="后一天">&#8250;</button>
+              <button class="btn btn-sm btn-ghost" data-act="cleanupPast" title="清理今天以前没打勾的旧事项">清理旧事项</button>
               ${dayMix.length ? `<label class="split-sw" title="按上午 / 下午分开显示"><input type="checkbox" data-act="toggleSplit" data-day="${curDate}" ${daySplitOn(curDate) ? 'checked' : ''}> 上下午分栏</label>` : ''}
             </div>
           </div>
@@ -772,6 +780,7 @@ const Todo = (() => {
           <input type="date" class="input" id="tdDate" value="${curDate}">
           <button class="btn btn-icon" data-act="nextDay" title="后一天">&#8250;</button>
           <button class="btn btn-icon" data-act="openStats" title="完成统计"><svg class="ico"><use href="#i-search"/></svg></button>
+          <button class="btn btn-sm btn-ghost" data-act="cleanupPast" title="清理今天以前没打勾的旧事项">清理旧事项</button>
           ${isToday ? '' : '<button class="btn btn-sm btn-ghost" data-act="backToday">回到今天</button>'}
         </div>
       </div>
@@ -781,7 +790,6 @@ const Todo = (() => {
           <div style="display:flex;gap:6px">
             <button class="btn btn-sm btn-ghost" data-act="ignoreOverdue">忽略全部</button>
             <button class="btn btn-sm btn-ghost" data-act="pullOverdue">全部拉到今天</button>
-            <button class="btn btn-sm btn-ghost" data-act="cleanupPast">清理旧未完成</button>
           </div></div>
         <div class="todo-list">${overdue.map(t => overdueRowHTML(t)).join('')}</div>
       </div>` : ''}
