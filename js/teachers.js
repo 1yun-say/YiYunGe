@@ -25,6 +25,8 @@ const Teachers = (() => {
       return Object.values(map).sort((a, b) => b.profit - a.profit);
     })();
 
+    // 排行卡片较窄：金额四舍五入到整数元，既看得全又不会溢出卡片
+    const rmb = n => '¥' + (Math.round(+n || 0)).toLocaleString('zh-CN');
     root.innerHTML = `
     <div class="teachers-page">
     <div class="card">
@@ -32,7 +34,7 @@ const Teachers = (() => {
       ${isM
         ? (tRank.length ? `<div class="t-grid t-rank-grid">${tRank.map(t => `<div class="t-card">
             <div class="t-top"><b class="t-name">${U.esc(t.name)}</b></div>
-            <div class="t-stats"><span>课时<i>${t.count}</i></span><span>课酬<i>${U.money(t.teacherPay)}</i></span><span>收入<i>${U.money(t.profit)}</i></span></div>
+            <div class="t-stats"><span>课时<i>${t.count}</i></span><span>课酬<i>${rmb(t.teacherPay)}</i></span><span>收入<i>${rmb(t.profit)}</i></span></div>
           </div>`).join('')}</div>`
           : '<div class="muted" style="text-align:center;padding:20px">还没有已完成课程</div>')
         : `<table class="tbl"><thead><tr><th>老师</th><th class="num">课时</th><th class="num">课酬</th><th class="num">我的收入</th></tr></thead>
