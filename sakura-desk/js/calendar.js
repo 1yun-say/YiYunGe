@@ -419,14 +419,14 @@ const Calendar = (() => {
     const isM = U.isMobile();
     const cellEvents = (evs, tds, dt) => {
       if (isM) {
+        // 手机端正方形格子窄：最多 3 个点，超出直接省略（不再带 +N，避免溢出换行被裁掉）
         const dots = [];
         evs.slice(0, 3).forEach(x => dots.push(`<i style="background:${eventColor(x.calendar)}"></i>`));
-        tds.slice(0, Math.max(0, 4 - dots.length)).forEach(x => {
+        tds.slice(0, Math.max(0, 3 - dots.length)).forEach(x => {
           const st = Todo.sInfo(x.status);
           dots.push(`<i style="background:${x.status==='pending'?Todo.pInfo(x.priority).color:st.color};border-radius:50%"></i>`);
         });
-        const total = evs.length + tds.length;
-        return `<div class="cal-month-dots">${dots.join('')}${total > 4 ? `<span>+${total - 4}</span>` : ''}</div>`;
+        return `<div class="cal-month-dots">${dots.join('')}</div>`;
       }
       let html = '';
       html += evs.slice(0, 2).map(x => `<div class="cal-month-ev cal-month-ev-block" data-eid="${x.id}" title="${U.esc(x.title)}" style="--ev-color:${eventColor(x.calendar)}">
