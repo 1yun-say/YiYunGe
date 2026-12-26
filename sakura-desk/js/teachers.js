@@ -26,6 +26,7 @@ const Teachers = (() => {
     })();
 
     root.innerHTML = `
+    <div class="teachers-page">
     <div class="card">
       <div class="card-h"><h3>老师课时排行</h3></div>
       ${isM
@@ -77,6 +78,7 @@ const Teachers = (() => {
         </tr>`;
       }).join('') || `<tr><td colspan="5" class="muted" style="text-align:center;padding:20px">还没有老师，先添加一位</td></tr>`}
       </tbody></table>`}
+    </div>
     </div>`;
 
     U.rebind(root, 'teachers', e => {

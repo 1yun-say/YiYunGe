@@ -283,41 +283,41 @@ const Dashboard = (() => {
       const s = DB.student(l.studentId) || { parentName: '?' };
       const sub = DB.lessonSub(l);
       const c = U.subColor(sub.subject);
-      return `<div class="lesson-row" data-lid="${l.id}" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:5px 0;border-bottom:1px solid var(--line-2)">
+      return `<div class="lesson-row" data-lid="${l.id}" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:8px 0;border-bottom:1px solid var(--line-2)">
         <div style="width:3px;align-self:stretch;border-radius:3px;background:${c};flex:none"></div>
-        <div style="width:42px;text-align:center;flex:none">
-          <b style="font-size:12px">${l.start}</b>
-          <div class="muted" style="font-size:9px">${l.duration}分</div>
+        <div style="width:46px;text-align:center;flex:none">
+          <b style="font-size:13.5px">${l.start}</b>
+          <div class="muted" style="font-size:10.5px">${l.duration}分</div>
         </div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${U.esc(sub.grade)}${U.esc(sub.subject)}</b> · ${U.esc(s.parentName)}</div>
-          <div class="muted" style="font-size:10px">${U.esc(DB.teacherName(l.teacherId))} · ${U.money(l.tuition)}</div>
+          <div style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${U.esc(sub.grade)}${U.esc(sub.subject)}</b> · ${U.esc(s.parentName)}</div>
+          <div class="muted" style="font-size:11.5px;margin-top:1px">${U.esc(DB.teacherName(l.teacherId))} · ${U.money(l.tuition)}</div>
         </div>
-        ${l.status !== 'done' ? `<button class="btn btn-sm btn-ghost" data-act="finish" style="min-height:30px;padding:0 8px;font-size:11px">完成</button>` : ''}
+        ${l.status !== 'done' ? `<button class="btn btn-sm btn-ghost" data-act="finish" style="min-height:34px;padding:0 10px;font-size:12px">完成</button>` : ''}
       </div>`;
     };
     const todoRow = x => {
       const p = Todo.pInfo(x.priority);
       const chkIcon = x.status === 'done'
-        ? '<svg viewBox="0 0 24 24" style="width:12px;height:12px" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>'
+        ? '<svg viewBox="0 0 24 24" style="width:13px;height:13px" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>'
         : x.status === 'blocked'
-          ? '<svg viewBox="0 0 24 24" style="width:12px;height:12px" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M6 12h12"/></svg>'
+          ? '<svg viewBox="0 0 24 24" style="width:13px;height:13px" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M6 12h12"/></svg>'
           : '';
-      return `<div class="todo-item ${x.status === 'done' ? 'done' : ''} ${x.status === 'blocked' ? 'blocked' : ''}" data-tid="${x.id}" style="display:flex;align-items:center;gap:10px;padding:7px 8px 7px 12px;border-bottom:1px solid var(--line-2);min-height:40px">
-        <div class="chk" data-act="toggleTodo" style="box-sizing:border-box;width:17px;height:17px;border:2px solid ${p.color};border-radius:5px;flex:none;cursor:pointer;display:grid;place-items:center;background:${x.status !== 'pending' ? p.color : 'transparent'}">${chkIcon}</div>
-        <div style="flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${x.status === 'done' ? 'text-decoration:line-through;color:var(--ink-3)' : ''}">${U.esc(x.title)}</div>
-        <span class="tag" style="font-size:9px;padding:1px 6px;background:${p.color}1f;color:${p.color};flex:none">${p.short}</span>
+      return `<div class="todo-item ${x.status === 'done' ? 'done' : ''} ${x.status === 'blocked' ? 'blocked' : ''}" data-tid="${x.id}" style="display:flex;align-items:center;gap:10px;padding:10px 8px 10px 12px;border-bottom:1px solid var(--line-2);min-height:46px">
+        <div class="chk" data-act="toggleTodo" style="box-sizing:border-box;width:19px;height:19px;border:2px solid ${p.color};border-radius:5px;flex:none;cursor:pointer;display:grid;place-items:center;background:${x.status !== 'pending' ? p.color : 'transparent'}">${chkIcon}</div>
+        <div style="flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${x.status === 'done' ? 'text-decoration:line-through;color:var(--ink-3)' : ''}">${U.esc(x.title)}</div>
+        <span class="tag" style="font-size:10px;padding:2px 7px;background:${p.color}1f;color:${p.color};flex:none">${p.short}</span>
       </div>`;
     };
     return `
     <div class="dash-mobile">
       <div class="dash-mobile-toolbar">
         <div style="min-width:0">
-          <h2 style="font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${greet()}，今天有 ${todayLessons.length} 节课、${undone.length} 件提醒</h2>
-          <div class="muted" style="font-size:11px">${U.parse(t).getFullYear()} 年 ${+t.slice(5, 7)} 月 ${+t.slice(8)} 日 ${U.wdName(t)}</div>
+          <h2 style="font-size:16.5px;line-height:1.4;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${greet()}，今天有 ${todayLessons.length} 节课、${undone.length} 件提醒</h2>
+          <div class="muted" style="font-size:12px;margin-top:1px">${U.parse(t).getFullYear()} 年 ${+t.slice(5, 7)} 月 ${+t.slice(8)} 日 ${U.wdName(t)}</div>
         </div>
         <div style="display:flex;gap:6px;flex:none">
-          <button class="btn btn-ghost btn-sm" data-act="backup" style="min-height:34px;padding:0 10px;font-size:12px">备份</button>
+          <button class="btn btn-ghost btn-sm" data-act="backup" style="min-height:36px;padding:0 11px;font-size:12.5px">备份</button>
         </div>
       </div>
       <div class="dash-mobile-stats">
@@ -327,13 +327,13 @@ const Dashboard = (() => {
       </div>
       <div class="dash-mobile-card">
         <h4>今日提醒事项</h4>
-        ${undone.length ? undone.slice(0, 3).map(todoRow).join('') : '<div class="muted" style="font-size:12px;padding:6px 0">今日提醒事项已清空</div>'}
-        ${undone.length > 3 ? `<div class="muted" style="font-size:11px;text-align:center;padding-top:6px">还有 ${undone.length - 3} 件</div>` : ''}
+        ${undone.length ? undone.slice(0, 3).map(todoRow).join('') : '<div class="muted" style="font-size:13.5px;padding:10px 0">今日提醒事项已清空</div>'}
+        ${undone.length > 3 ? `<div class="muted" style="font-size:12px;text-align:center;padding-top:8px">还有 ${undone.length - 3} 件</div>` : ''}
       </div>
       <div class="dash-mobile-card">
         <h4>今日课程</h4>
-        ${todayLessons.length ? todayLessons.slice(0, 3).map(lessonRow).join('') : '<div class="muted" style="font-size:12px;padding:6px 0">今天没有排课</div>'}
-        ${todayLessons.length > 3 ? `<div class="muted" style="font-size:11px;text-align:center;padding-top:6px">还有 ${todayLessons.length - 3} 节</div>` : ''}
+        ${todayLessons.length ? todayLessons.slice(0, 3).map(lessonRow).join('') : '<div class="muted" style="font-size:13.5px;padding:10px 0">今天没有排课</div>'}
+        ${todayLessons.length > 3 ? `<div class="muted" style="font-size:12px;text-align:center;padding-top:8px">还有 ${todayLessons.length - 3} 节</div>` : ''}
       </div>
       <div class="dash-mobile-card">
         <h4>快捷入口</h4>
