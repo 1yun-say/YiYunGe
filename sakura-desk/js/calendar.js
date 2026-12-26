@@ -84,14 +84,23 @@ const Calendar = (() => {
     return out;
   }
 
+  // 某条提醒在指定日期是否已完成（重复任务看 completedDates，一次性看 status）
+  function todoDoneOnDay(x, day) {
+    const r = U.recurRuleOf(x.repeat, x.date);
+    return (r && r.type !== 'never')
+      ? (Array.isArray(x.completedDates) && x.completedDates.includes(day))
+      : (x.status === 'done');
+  }
+  // 当天未完成在前、已完成沉底（稳定排序，保留原有顺序）
+  function sortTdsForDay(xs, day) {
+    return xs.slice().sort((a, b) => (todoDoneOnDay(a, day) ? 1 : 0) - (todoDoneOnDay(b, day) ? 1 : 0));
+  }
+
   function todoHTML(x, day) {
     const p = Todo.pInfo(x.priority);
     const st = Todo.sInfo(x.status);
     // 重复任务在某天被勾掉（completedDates 含该日）→ 视为已完成态，与 todo 视图一致。
-    const r = U.recurRuleOf(x.repeat, x.date);
-    const doneOnDay = (r && r.type !== 'never')
-      ? (Array.isArray(x.completedDates) && x.completedDates.includes(day))
-      : (x.status === 'done');
+    const doneOnDay = todoDoneOnDay(x, day);
     const chkColor = doneOnDay ? 'var(--leaf, #38a169)' : st.color;
     const chkIcon = doneOnDay
       ? '<svg viewBox="0 0 24 24" class="ico"><path d="M5 12.5 10 17 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -260,14 +269,14 @@ const Calendar = (() => {
           <button class="cal-navbtn" data-act="prev" aria-label="上一段">&#8249;</button>
           <div class="cal-title-wrap">
             <div class="cal-title">${titleBig()}</div>
+            <button class="cal-today" data-act="today">今天</button>
           </div>
           <button class="cal-navbtn" data-act="next" aria-label="下一段">&#8250;</button>
-          <button class="cal-today" data-act="today">今天</button>
         </div>
         <button class="btn btn-primary btn-sm" data-act="add" data-day="${anchor}">
           <svg class="ico"><use href="#i-plus"/></svg>新建</button>
-        <button class="btn btn-ghost btn-sm" data-act="exportICS" title="导出到手机日历">
-          <svg class="ico"><use href="#i-download"/></svg>导出日历</button>
+        <button class="btn btn-ghost btn-sm cal-export-btn" data-act="exportICS" title="导出日历" aria-label="导出日历">
+          <svg class="ico"><use href="#i-download"/></svg></button>
       </div>
       <div class="cal-body" id="calBody"></div>
     </div>`;
@@ -326,7 +335,7 @@ const Calendar = (() => {
 
   function dayListHTML(dt) {
     const evs = eventsOf(dt);
-    const tds = todosOf(dt);
+    const tds = sortTdsForDay(todosOf(dt), dt);
     const parts = [];
     if (evs.length) parts.push(`<div class="cal-seg-h">日程 · ${evs.length}</div>` + evs.map(eventHTML).join(''));
     if (tds.length) parts.push(`<div class="cal-seg-h">提醒事项 · ${tds.length}</div>` + tds.map(x => todoHTML(x, dt)).join(''));
@@ -364,7 +373,7 @@ const Calendar = (() => {
             return `<div class="cal-week-col ${d===anchor?'sel':''}" data-day="${d}">
               <div class="cal-week-col-h">${evs.length ? evs.length + ' 个日程' : ''}${evs.length && tds.length ? ' · ' : ''}${tds.length ? tds.length + ' 个提醒' : ''}</div>
               ${evs.map(eventHTML).join('')}
-              ${tds.map(x => todoHTML(x, d)).join('')}
+              ${sortTdsForDay(tds, d).map(x => todoHTML(x, d)).join('')}
               ${!evs.length && !tds.length ? '<div class="cal-empty-mini">无</div>' : ''}
               <button class="cal-add-mini" data-act="add" data-day="${d}" aria-label="添加">+</button>
             </div>`;
@@ -386,8 +395,7 @@ const Calendar = (() => {
           <span class="cnt">${evs.length || tds.length ? (evs.length + tds.length) + ' 项' : '无'}</span>
         </div>
         ${evs.map(eventHTML).join('')}
-        ${tds.map(x => todoHTML(x, d)).join('')}
-        ${!evs.length && !tds.length ? '<div class="cal-empty-mini">这一天还没有安排</div>' : ''}
+        ${sortTdsForDay(tds, d).map(x => todoHTML(x, d)).join('')}
       </div>`;
     }).join('')}</div>`;
     body.querySelectorAll('.cal-week-dayhead').forEach(h => h.addEventListener('click', e => {
@@ -498,15 +506,13 @@ const Calendar = (() => {
       }).length;
       return { m, label: +m.slice(5, 7) + '月', count: tds + evs, events: evs, reminders: tds, a, b };
     });
-    const max = Math.max(...data.map(d => d.count), 1);
     body.innerHTML = `
       <div class="cal-year">
         <div class="cal-year-grid">
           ${data.map(d => `
             <div class="cal-year-cell ${d.m.slice(0,7)===today.slice(0,7)?'today':''}" data-m="${d.m}">
               <div class="cal-year-h">${d.label}</div>
-              <div class="cal-year-bar" style="height:${Math.max(4, d.count / max * 64)}px"></div>
-              <div class="cal-year-meta">${d.count} 项</div>
+              <div class="cal-year-num">${d.count} 项</div>
               <div class="cal-year-sub">${d.events ? d.events + ' 日程 · ' : ''}${d.reminders} 提醒</div>
             </div>`).join('')}
         </div>
@@ -711,7 +717,7 @@ const Calendar = (() => {
     return list;
   }
 
-  // 勾选导出弹窗：默认全选，可逐条取消，支持按分类/标题过滤 + 全选/全不选/反选；
+  // 勾选导出弹窗：默认全选，可逐条取消，支持标题过滤 + 全选/全不选；
   // 「包含提醒事项」开关（默认不勾）——勾上后把待办也并进清单，逐条可勾（已完成的待办列出但默认不选）
   function openExportDialog() {
     const todoCount = (DB.data.todos || []).length;
@@ -720,12 +726,10 @@ const Calendar = (() => {
     const mm = U.modal({
       title: '选择要导出的内容', okText: '导出选中',
       body: `<div class="exp-toolbar">
-          <input class="input exp-search" placeholder="搜索标题…">
-          <select class="input exp-cat"></select></div>
+          <input class="input exp-search" placeholder="搜索标题…"></div>
         <div class="exp-acts">
           <button class="btn btn-ghost btn-sm" data-exp="all">全选</button>
           <button class="btn btn-ghost btn-sm" data-exp="none">全不选</button>
-          <button class="btn btn-ghost btn-sm" data-exp="inv">反选</button>
           ${todoCount ? '<label class="exp-inc" title="把「提醒事项」也加进下面的清单，逐条勾选"><input type="checkbox" class="exp-inc-chk"> 包含提醒事项</label>' : ''}
           <span class="exp-count muted" style="margin-left:auto"></span></div>
         <div class="exp-list"></div>`,
@@ -738,30 +742,20 @@ const Calendar = (() => {
     });
     const bd = mm.body;
     const listEl = bd.querySelector('.exp-list');
-    const catEl = bd.querySelector('.exp-cat');
     const refreshCount = () => {
       const n = bd.querySelectorAll('.exp-chk:checked').length;
       bd.querySelector('.exp-count').textContent = `已选 ${n} / ${list.length}`;
     };
     const applyFilter = () => {
       const kw = bd.querySelector('.exp-search').value.trim().toLowerCase();
-      const cat = catEl.value;
-      bd.querySelectorAll('.exp-row').forEach(r => {
-        const ok = (!cat || r.dataset.cat === cat) && (!kw || r.dataset.title.includes(kw));
-        r.classList.toggle('hidden', !ok);
-      });
+      bd.querySelectorAll('.exp-row').forEach(r => r.classList.toggle('hidden', !!kw && !r.dataset.title.includes(kw)));
     };
     const renderList = () => {
-      const cats = [...new Set(list.map(x => x.kind === 'todo' ? (x.ref.tag || '提醒事项') : x.ref.calendar))];
-      const curCat = catEl.value;
-      catEl.innerHTML = '<option value="">全部分类</option>' + cats.map(c => `<option value="${U.esc(c)}">${U.esc(c)}</option>`).join('');
-      catEl.value = cats.indexOf(curCat) >= 0 ? curCat : '';
       listEl.innerHTML = list.map(x => {
         const isT = x.kind === 'todo';
         const col = isT ? '#a89cc4' : eventColor(x.ref.calendar);
-        const cat = isT ? (x.ref.tag || '提醒事项') : x.ref.calendar;
-        const sub = U.esc(cat) + ' · 下次 ' + x.first + (x.count > 1 ? ' · 共 ' + x.count + ' 次' : '') + (x.done ? ' · 已完成（默认不选）' : '');
-        return `<label class="exp-row" data-id="${isT ? 't:' : 'e:'}${x.ref.id}" data-cat="${U.esc(cat)}" data-title="${U.esc((x.ref.title || '').toLowerCase())}">
+        const sub = x.first + (x.count > 1 ? ' · 共 ' + x.count + ' 次' : '') + (x.done ? ' · 已完成（默认不选）' : '');
+        return `<label class="exp-row" data-id="${isT ? 't:' : 'e:'}${x.ref.id}" data-title="${U.esc((x.ref.title || '').toLowerCase())}">
           <input type="checkbox" class="exp-chk" ${x.done ? '' : 'checked'}>
           <span class="dot" style="background:${col}"></span>
           <span class="exp-main"><span class="exp-title">${isT ? '<i class="exp-todo-flag">待办</i>' : ''}${U.esc(x.ref.title || '(无标题)')}</span>
@@ -774,7 +768,6 @@ const Calendar = (() => {
       const chk = [...bd.querySelectorAll('.exp-chk')];
       if (b.dataset.exp === 'all') chk.forEach(c => c.checked = true);
       else if (b.dataset.exp === 'none') chk.forEach(c => c.checked = false);
-      else chk.forEach(c => c.checked = !c.checked);
       refreshCount();
     });
     bd.addEventListener('input', applyFilter);
