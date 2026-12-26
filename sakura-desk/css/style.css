@@ -803,9 +803,9 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .card.only-mobile{display:block!important}
   .mtile.only-mobile{display:flex!important}
 
-  /* 我的页：导入数据 / 云同步 左右并排 */
-  .more-sync-row{display:flex;gap:12px;margin:16px 0}
-  .more-sync-row .card{flex:1 1 0;min-width:0;margin:0}
+  /* 我的页：导入数据 / 云同步 上下两排 */
+  .more-sync-row{display:flex;flex-direction:column;gap:12px;margin:16px 0}
+  .more-sync-row .card{flex:none;width:100%;min-width:0;margin:0}
 
   /* 财务顶部：日期 / 「含未上课程」+按钮 分组各占一行，按钮同行不溢出 */
   .fin-controls{flex-direction:column!important;align-items:stretch!important;gap:10px!important;flex-wrap:nowrap!important}

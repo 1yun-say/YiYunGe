@@ -1,9 +1,10 @@
 /* 逸云阁工作台 Service Worker — 页面 network-first、静态资源 cache-first，离线可用、重复打开秒开 */
-const CACHE_NAME = 'yiyunge-v2.18.3';
+const CACHE_NAME = 'yiyunge-v2.18.4';
+const BRAND_CACHE = 'yiyunge-brand-icons';
 /* VERSION 必须跟 index.html 里所有 ?v= 保持一致：
  * 此前硬编码成 2.13.1，导致 PRECACHE 缓存的是 ?v=2.13.1 这套 key，而页面请求 ?v=2.14.x，
  * 一是 PRECACHE 整套白缓存，二是离线首次打开资源全部 miss（会拿到 index.html 当 JS 用而白屏）。 */
-const VERSION = '2.18.3';
+const VERSION = '2.18.4';
 /* 预缓存应用骨架。注意：html2canvas.min.js / xlsx.full.min.js 不再预缓存——
  * 这两个大库改为「按需懒加载」（方法一），仅首次用到时由 fetch 处理缓存，避免冷启动白下载约 1MB。 */
 const PRECACHE = [
@@ -39,7 +40,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.map(key => key !== CACHE_NAME ? caches.delete(key) : null))
+      Promise.all(keys.map(key => key !== CACHE_NAME && key !== BRAND_CACHE ? caches.delete(key) : null))
     ).then(() => self.clients.claim())
   );
 });
@@ -77,8 +78,16 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  e.respondWith(
-    caches.match(cacheKey).then(hit => {
+  // 应用图标路径：若用户上传过自定义桌面图标（存在 yiyunge-brand-icons），优先返回它；
+  // 否则照常走预缓存 / 网络，回退为默认花瓣图标文件。
+  const isBrandPath = /\/(icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/.test(url.pathname);
+  const brandHit = isBrandPath
+    ? caches.open(BRAND_CACHE).then(c => c.match(url.origin + url.pathname))
+    : Promise.resolve(null);
+
+  e.respondWith(brandHit.then(bh => {
+    if (bh) return bh;
+    return caches.match(cacheKey).then(hit => {
       if (hit) {
         fetch(req).then(res => {
           if (res && res.status === 200 && res.type === 'basic') {
@@ -94,6 +103,6 @@ self.addEventListener('fetch', e => {
         }
         return res;
       }).catch(() => caches.match('./index.html').then(h => h || caches.match('./')));
-    })
-  );
+    });
+  }));
 });

@@ -70,15 +70,6 @@ const Settings = (() => {
         <input type="file" id="fileIn" accept="application/json" style="display:none">
 
         <div class="divider"></div>
-        <div class="card-h" style="margin-bottom:6px"><h3 style="font-size:14px">网页本身的备份</h3></div>
-        <p class="muted" style="font-size:12.5px;margin-bottom:12px">
-          上面备份的是<b>数据</b>；这里备份的是<b>整个网页程序</b>。生成的是一个自带全部代码的单文件，
-          存到手机或电脑后<b>双击就能直接打开使用</b>，即使本网址失效也不受影响。</p>
-        <div style="display:flex;flex-wrap:wrap;gap:9px">
-          <button class="btn btn-primary" data-act="offlineData">生成离线版（含当前数据）</button>
-          <button class="btn btn-ghost" data-act="offlinePure">生成离线版（空白程序）</button>
-        </div>
-        <div class="divider"></div>
         <div class="grid g4" style="gap:10px">
           <div class="stat"><div class="lab">学员</div><div class="val">${d.students.length}</div></div>
           <div class="stat"><div class="lab">课程</div><div class="val">${d.lessons.length}</div></div>
@@ -98,7 +89,7 @@ const Settings = (() => {
               <button class="btn btn-primary btn-sm" data-act="brandUpload">上传图片</button>
               ${DB.data.settings.brandLogo ? '<button class="btn btn-ghost btn-sm" data-act="brandReset">恢复默认</button>' : ''}
             </div>
-            <span class="muted" style="font-size:11px">建议正方形图片，自动缩放至 256×256</span>
+            <span class="muted" style="font-size:11px">建议正方形图片，自动缩放至 256×256；更换后手机桌面旧图标需删除重加</span>
           </div>
         </div>
         <div class="divider"></div>
@@ -112,10 +103,6 @@ const Settings = (() => {
 
       <div class="card" style="grid-column:1/-1">
         <div class="card-h"><h3>云同步（免费 · 三端统一）</h3><span class="sub sync-status" id="syncStatus">未连接</span></div>
-        <p class="muted" style="font-size:12.5px;margin-bottom:12px">
-          把数据存到一份加密的私密空间，手机 / 平板 / 电脑三端自动同步、统一数据。
-          <b>隐私保护：上传前数据会先在本机用 AES 加密（密钥默认由你的 Token 生成，也可在下方单独设置「同步密钥」）。多端同步只需各端填<b>同一个同步密钥</b>即可互相解密。</b>
-          Token 仅保存在本机浏览器。<b style="color:#b5587a">国内访问 GitHub 经常连不上，建议选「码云 Gitee（国内更稳）」。</b></p>
         <div class="field" style="max-width:440px">
           <label>同步服务商</label>
           <select class="input" id="syncProvider">
@@ -125,49 +112,29 @@ const Settings = (() => {
         </div>
         <div class="field" style="max-width:440px">
           <label id="syncTokenLabel">访问令牌 Token</label>
-          <input class="input" id="syncToken" type="password" placeholder="ghp_xxx（GitHub）或 gitee_xxx（Gitee）" value="${(sc.token || '').replace(/"/g, '&quot;')}">
+          <input class="input" id="syncToken" type="password" value="${(sc.token || '').replace(/"/g, '&quot;')}">
         </div>
         <div class="field" style="max-width:440px">
-          <label>同步密钥（口令）<span class="hint">加密密钥由它决定，<b>所有设备填同一个密钥</b>即可互相解密同步（推荐）。留空则回退用上方 Token 作密钥——此时必须保证各端 Token 也一致。建议三端统一填一个相同的密钥，这样即使各端 Token 不同也能正常同步。</span></label>
-          <input class="input" id="syncPass" type="password" placeholder="多端共用请填相同的密钥（留空则用 Token 作密钥）" value="${(sc.pass || '').replace(/"/g, '&quot;')}">
+          <label>同步密钥（口令）</label>
+          <input class="input" id="syncPass" type="password" value="${(sc.pass || '').replace(/"/g, '&quot;')}">
         </div>
         <div class="field" style="max-width:440px">
-          <label>同步空间 ID<span class="hint">留空则自动创建新空间。<b>多端共用同一份数据：</b>请在电脑端连接后，复制下方自动生成的<b>真实空间 ID（一长串字符）</b>填到这里。⚠️ 不要自己起名（如 20260802）——GitHub 不认自定义名，各端会各自新建、无法同步。</span></label>
-          <input class="input" id="syncGistId" placeholder="留空自动创建；多端共用请填电脑端生成的真实空间 ID" value="${(sc.gistId || '').replace(/"/g, '&quot;')}">
+          <label>同步空间 ID</label>
+          <input class="input" id="syncGistId" value="${(sc.gistId || '').replace(/"/g, '&quot;')}">
           <p class="hint" id="syncIdTip" style="display:none;margin-top:8px">
-            <b>本机当前的真实空间 ID（GitHub 自动分配，无法自定义）：</b><br>
+            <b>当前空间 ID：</b><br>
             <span class="mono" id="syncIdShown" style="word-break:break-all;display:inline-block;margin:4px 0"></span>
             <button class="btn btn-primary btn-sm" data-act="copyId" style="margin-left:6px;vertical-align:middle">复制此 ID</button><br>
             <b style="color:#1a9d6b">空间指纹：<span class="mono" id="syncFpShown" style="color:#1a9d6b"></span></b>
-            <span class="muted" style="font-size:11.5px">（由 ID 推导，两端连到同一份数据则指纹必相同）</span><br>
-            <b>多端共用同一份数据：在其他设备填<b>同一个</b>真实 ID，再回来对比指纹——一致说明两端连到同一份数据。</b>
           </p>
         </div>
         <label class="switch-row" style="margin:12px 0">
-          <input type="checkbox" id="syncAuto" ${sc.auto !== false ? 'checked' : ''}> 自动同步（改动后自动上传，并每 20 秒自动拉取其他端的更新）
+          <input type="checkbox" id="syncAuto" ${sc.auto !== false ? 'checked' : ''}> 自动同步
         </label>
         <div style="display:flex;flex-wrap:wrap;gap:9px">
           <button class="btn btn-primary" data-act="connect">连接 / 初始化</button>
           <button class="btn btn-ghost" data-act="push">立即上传</button>
           <button class="btn btn-ghost" data-act="pull">下载同步</button>
-          <button class="btn btn-ghost" data-act="syncHelp">如何获取 Token？</button>
-        </div>
-        <div class="sync-help" id="syncHelp" style="display:none;margin-top:14px">
-          <b>① 获取免费 Token（GitHub）</b>
-          <ol style="margin:6px 0 10px 18px;font-size:12.5px;line-height:1.9">
-            <li>打开 <span class="mono">github.com → Settings → Developer settings → Personal access tokens → Tokens (classic)</span></li>
-            <li>点 <b>Generate new token (classic)</b>，备注随便写，<b>只勾选 gist</b> 这一项，有效期选最长</li>
-            <li>生成后复制以 <span class="mono">ghp_</span> 开头的字符串，粘到上方输入框，点「连接 / 初始化」</li>
-          </ol>
-          <b>① 获取免费 Token（码云 Gitee，国内更稳 · 推荐）</b>
-          <ol style="margin:6px 0 10px 18px;font-size:12.5px;line-height:1.9">
-            <li>打开 <span class="mono">gitee.com</span> 注册/登录（国内网站，中文界面），点右上角头像 → <b>设置 → 私人令牌</b></li>
-            <li>点 <b>生成新令牌</b>，勾选 <b>gists（代码片段）</b> 权限，提交后复制以 <span class="mono">gitee_</span> 开头的字符串</li>
-            <li>回到本页，先把上方「同步服务商」选成 <b>码云 Gitee</b>，再把令牌粘到 Token 框，点「连接 / 初始化」</li>
-          </ol>
-          <b>② 让手机流量也能打开应用（免费托管）</b>
-          <p class="muted" style="font-size:12.5px;margin:4px 0 8px">
-            同步解决的是「数据统一」；应用本身要被手机流量打开，还需托管到公网。把整个 <span class="mono">sakura-desk</span> 文件夹推到 GitHub 仓库并开启 <b>Pages</b> 即可，得到一个 <span class="mono">https://你的名.github.io/仓库名/</span> 的公网地址，三端都访问它。<b>云同步只在 https 地址下才会启用（本地加密上传），局域网 http 地址不会上传数据。</b>需要我给你一份一键命令清单吗？</p>
         </div>
       </div>
 
@@ -204,8 +171,6 @@ const Settings = (() => {
         }
         case 'import':
           U.$('#fileIn', root).click(); break;
-        case 'offlineData': makeOffline(true); break;
-        case 'offlinePure': makeOffline(false); break;
         case 'useEmbedded':
           U.confirm('改用本文件自带的备份数据？当前数据会被覆盖（可随时「撤销上次导入」还原）。', () => {
             try {
@@ -272,9 +237,6 @@ const Settings = (() => {
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(id).then(done).catch(fallback); else fallback();
           break;
         }
-        case 'syncHelp':
-          const h = U.$('#syncHelp', root); if (h) h.style.display = (h.style.display === 'none' ? 'block' : 'none');
-          break;
         case 'brandUpload':
           U.$('#brandFile', root).click();
           break;

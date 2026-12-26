@@ -17,6 +17,46 @@ const App = (() => {
     },
     apply() {
       const m = U.$('.brand-mark'); if (m) m.innerHTML = Brand.logoHTML();
+      Brand.syncIcons();
+    },
+    resize(src, size) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas'); c.width = c.height = size;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff4f8'; ctx.fillRect(0, 0, size, size);
+          const s = Math.max(size / img.width, size / img.height);
+          const w = img.width * s, h = img.height * s;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          resolve(c.toDataURL('image/png'));
+        };
+        img.onerror = reject;
+        img.src = src;
+      });
+    },
+    // 把自上传的图标同步给浏览器标签页 / 桌面图标：图标文件路径保持 manifest 原样，
+    // 由 Service Worker 从 Cache Storage 返回自定义图标，兼容桌面快捷方式与主屏幕图标。
+    async syncIcons() {
+      const logo = DB.data.settings.brandLogo;
+      const ok = logo && typeof logo === 'string' && logo.startsWith('data:image/');
+      const fav = document.querySelector('link[rel="icon"]');
+      if (fav) fav.href = ok ? logo : 'icon-192.png';
+      document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(x => x.remove());
+      const at = document.createElement('link');
+      at.rel = 'apple-touch-icon';
+      at.href = ok ? ('apple-touch-icon.png?b=' + Date.now()) : 'apple-touch-icon.png';
+      document.head.appendChild(at);
+      try {
+        if (!('caches' in window) || !window.isSecureContext) return;
+        if (!ok) { await caches.delete('yiyunge-brand-icons'); return; }
+        const cache = await caches.open('yiyunge-brand-icons');
+        for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
+          const dataUrl = await Brand.resize(logo, size);
+          const blob = await (await fetch(dataUrl)).blob();
+          await cache.put(new URL(name, location.href).href, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+        }
+      } catch (_) {}
     }
   };
   window.Brand = Brand;

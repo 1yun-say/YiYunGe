@@ -65,8 +65,6 @@ const More = (() => {
   // 工具入口：桌面 / 手机都显示
   const toolTiles = [
     { act: 'search', ic: 'i-search', name: '搜索', desc: '全局查找' },
-    { go: 'ai', ic: 'i-ai', name: 'AI 助手', desc: '逸云小助手' },
-    { go: 'help', ic: 'i-help', name: '帮助', desc: '使用指南' },
     { go: 'changelog', ic: 'i-log', name: '更新日志', desc: '版本记录' }
   ];
 
@@ -195,7 +193,7 @@ const More = (() => {
       r.readAsText(f);
     };
   }
-  Views.more = { title: '我的', sub: '搜索 · AI 助手 · 帮助 · 更新日志', render() { render(); } };
+  Views.more = { title: '我的', sub: '搜索 · 更新日志', render() { render(); } };
   return { render };
 })();
 
@@ -368,6 +366,11 @@ const Changelog = (() => {
   /* 更新日志数据：每个版本 = {ver, date, items:[html...], divider?, held?}
      新增版本只需在 CHANGELOG 数组顶部 push 一个对象，无需再手写大段模板。 */
   const CHANGELOG = [
+    { ver: `v2.18.4`, date: `2026-12-27`, held: false, divider: false,
+      items: [`<b>「我的」页精简</b>：删掉「AI 助手」「帮助」两个入口；「导入数据」和「云同步」不再左右并排，改成上下两排、各自完整一行。`,
+        `<b>云同步板块去提示</b>：删掉所有小字说明和占位提示，「如何获取 Token？」按钮及说明整块删除；只保留服务商、Token、同步密钥、空间 ID、自动同步和操作按钮。`,
+        `<b>删掉「网页本身的备份」</b>：数据管理里生成离线版的两个按钮整块移除，用不上。`,
+        `<b>应用图标同步核查</b>：上传的自定义图标此前只影响侧边栏，手机桌面图标读的是固定图标文件所以没变。现在上传后会同步更新标签页图标与桌面图标来源；已经加到桌面的旧图标系统不会自动刷新，需删掉旧快捷方式后重新添加。`] },
     { ver: `v2.18.3`, date: `2026-12-27`, held: false, divider: false,
       items: [`<b>主页上半部分更舒展</b>：问候语、日期、三张统计卡和列表卡片的小字整体放大一点、上下留白拉开，不再全都挤在屏幕上方、下面空一大片；快捷入口保持原样。`,
         `<b>老师页两块卡片拉开距离</b>：「老师课时排行」和「老师名册」之间留出 16px 间距，不再紧贴。`,
