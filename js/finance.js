@@ -2,7 +2,7 @@
 window.Views = window.Views || {};
 
 const Finance = (() => {
-  let range = 'month';           // month | lastMonth | year | 30d | custom
+  let range = 'month';           // week | month | year | custom
   let from = U.monthFirst(U.today()), to = U.monthLast(U.today());
   let includeScheduled = false;  // 是否把「待上课」也计入
   let dim = 'student';           // student | grade | subject | teacher
@@ -40,10 +40,11 @@ const Finance = (() => {
 
   function applyRange(r) {
     range = r; const t = U.today();
+    if (r === 'week') { const d = U.weekDays(t); from = d[0]; to = d[6]; }
     if (r === 'month') { from = U.monthFirst(t); to = U.monthLast(t); }
-    if (r === 'lastMonth') { const m = U.addMonths(U.monthFirst(t), -1); from = U.monthFirst(m); to = U.monthLast(m); }
     if (r === 'year') { from = U.yearFirst(t); to = U.yearLast(t); }
-    if (r === '30d') { from = U.addDays(t, -29); to = t; }
+    if (r !== 'custom') { billRange = r; billFrom = from; billTo = to; }
+    else { billRange = 'custom'; billFrom = from; billTo = to; }
   }
 
   /* ---------- 模块配置：读取并合并自定义块（保留顺序/前向兼容） ---------- */
@@ -105,7 +106,7 @@ const Finance = (() => {
   /* ---------- 各卡片独立渲染（标题取配置 name） ---------- */
   function cardTrend(ctx, title) {
     return `<div class="card">
-      <div class="card-h"><h3>${U.esc(title)}</h3><span class="sub">柱高 = 当月实际到手</span></div>
+      <div class="card-h"><h3>${U.esc(title)}</h3></div>
       ${U.columns(ctx.monthly, { money: true })}
     </div>`;
   }
@@ -237,7 +238,7 @@ const Finance = (() => {
       return `<tbody class="bill-day">
         <tr class="bill-day-head"><td colspan="3">
           <div class="bill-day-title"><b>${U.cnDate(date)} ${U.wdName(date)}</b><span class="money in">+${U.money(dayTotal)}</span></div>
-          <div class="bill-day-sub">实际到手合计 ${U.money(dayTotal)} ｜ 报销支出 ${U.money(dayReimb)}</div>
+          ${U.isMobile() ? '' : `<div class="bill-day-sub">实际到手合计 ${U.money(dayTotal)} ｜ 报销支出 ${U.money(dayReimb)}</div>`}
         </td></tr>
         ${items.map(l => {
         const s = DB.student(l.studentId);
@@ -266,30 +267,15 @@ const Finance = (() => {
     }).join('');
 
     return `<div class="card">
-      <div class="card-h">
-        <h3>${U.esc(billTitle)}</h3>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer;padding:6px 8px;border-radius:8px;background:var(--pink-50)">
-            <input type="checkbox" id="bill_inc" ${includeImported ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--pink-600)"> 含导入数据</label>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer;padding:6px 8px;border-radius:8px;background:var(--pink-50)">
-            <input type="checkbox" id="bill_reimb_only" ${billOnlyReimb ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--pink-600)"> 仅看有报销</label>
-          <div class="tabs">
-            ${[['week', '周账单'], ['month', '月账单'], ['year', '年账单'], ['custom', '自定义']]
-              .map(([k, n]) => `<button class="tab ${billRange === k ? 'active' : ''}" data-br="${k}">${n}</button>`).join('')}
-          </div>
-          ${billRange === 'custom' ? `<input type="date" class="input" id="bf_from" value="${billFrom}" style="width:132px;padding:5px 8px"><span class="muted">至</span><input type="date" class="input" id="bf_to" value="${billTo}" style="width:132px;padding:5px 8px">` : ''}
-        </div>
-      </div>
+      <div class="card-h"><h3>${U.esc(billTitle)}</h3></div>
       <div class="bill-total">
         <div class="bt-item"><span>总收入总和</span><b class="money in">${U.money(grandTotal)}</b></div>
         <div class="bt-item"><span>报销支出合计</span><b class="money out">${U.money(grandReimb)}</b></div>
-        ${billOnlyReimb ? '<div class="bt-item"><span>筛选</span><b>仅看有报销</b></div>' : ''}
       </div>
       <table class="tbl bill-table">
         <thead><tr><th>来源</th><th class="num">实际到手</th></tr></thead>
         ${rows || '<tbody><tr><td colspan="3" class="muted" style="text-align:center;padding:26px">该周期还没有收入记录</td></tr></tbody>'}
       </table>
-      <p class="muted" style="font-size:11.5px;margin-top:10px">按日期倒序，仅显示有实际到手收入的记录。点任意一行可展开查看「批注」（钱花哪了）；导入的抽成表记录会标注「导入」。勾选「含导入数据」可把导入抽成也纳入本账单，此时明细统计不再显示抽成率。</p>
     </div>`;
   }
 
@@ -478,11 +464,10 @@ const Finance = (() => {
     const visible = sections.filter(s => s.visible);
 
     root.innerHTML = `
-    <div class="edit-time"><svg class="ico"><use href="#i-bell"/></svg>数据更新于：${U.fmtTime(lastEdit)}</div>
     <div class="card" style="margin-bottom:16px">
       <div class="sch-toolbar" style="margin:0">
         <div class="seg">
-          ${[['month', '本月'], ['lastMonth', '上月'], ['30d', '近30天'], ['year', '本年'], ['custom', '自定义']]
+          ${[['week', '周账单'], ['month', '月账单'], ['year', '年账单'], ['custom', '自定义']]
         .map(([k, n]) => `<div class="opt ${range === k ? 'on' : ''}" data-r="${k}">${n}</div>`).join('')}
         </div>
         <div class="fin-controls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -495,57 +480,27 @@ const Finance = (() => {
             <label class="fin-inc" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer;padding:6px 8px;border-radius:8px;background:var(--pink-50)">
               <input type="checkbox" id="f_inc" ${includeScheduled ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--pink-600)"> 含未上课程
             </label>
-            <span class="fin-actions">
-              <button class="btn btn-ghost btn-sm" data-act="importCommission">导入抽成表</button>
-              ${U.isMobile() ? '' : '<button class="btn btn-ghost btn-sm" data-act="editHist">历史收入</button>'}
-              <button class="btn btn-ghost btn-sm" data-act="exportPng">导出图片</button>
-              ${U.isMobile() ? '' : '<button class="btn btn-ghost btn-sm" data-act="exportPdf">导出PDF</button>'}
-              <button class="btn ${editMode ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="toggleEdit">
-                <svg class="ico"><use href="#${editMode ? 'i-check' : 'i-gear'}"/></svg>
-                ${editMode ? '完成编辑' : '编辑模块'}
-              </button>
-            </span>
+            <label class="fin-inc" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer;padding:6px 8px;border-radius:8px;background:var(--pink-50)">
+              <input type="checkbox" id="f_imp" ${includeImported ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--pink-600)"> 含导入数据
+            </label>
           </div>
         </div>
       </div>
     </div>
 
-    ${editMode ? renderHiddenPanel(sections.filter(s => !s.visible).map(s => s.key)) : ''}
-
     <div class="grid" id="finGrid" style="gap:16px">
       ${visible.map(s => wrapSection(s, renderSection(s, ctx))).join('')}
     </div>
-
-    ${editMode ? `<div class="dash-edit-hint">
-      <span>拖动左侧 <b>≡</b> 重新排序（手机端用上下按钮）</span>
-      <span>点 <b>✎</b> 改标题，点 <b>×</b> 隐藏</span>
-      <button class="btn btn-ghost btn-sm" data-act="addCustom" style="margin-left:8px">+ 添加自定义模块</button>
-      <button class="btn btn-ghost btn-sm" data-act="resetLayout" style="margin-left:auto">恢复默认布局</button>
-    </div>` : ''}`;
+    <div class="edit-time" style="display:flex;justify-content:flex-end;margin-top:12px"><svg class="ico"><use href="#i-bell"/></svg>数据更新于：${U.fmtTime(lastEdit)}</div>`;
 
     root.querySelectorAll('[data-r]').forEach(o => o.onclick = () => {
-      if (o.dataset.r === 'custom') { range = 'custom'; render(); return; }
-      applyRange(o.dataset.r); render();
+      applyRange(o.dataset.r); render();   // 上方周期一并驱动账单，账单不再自带选项
     });
     root.querySelectorAll('[data-d]').forEach(o => o.onclick = () => { dim = o.dataset.d; render(); });
-    U.$('#f_from', root).onchange = e => { from = e.target.value; range = 'custom'; render(); };
-    U.$('#f_to', root).onchange = e => { to = e.target.value; range = 'custom'; render(); };
+    U.$('#f_from', root).onchange = e => { from = e.target.value; range = 'custom'; billFrom = from; billRange = 'custom'; render(); };
+    U.$('#f_to', root).onchange = e => { to = e.target.value; range = 'custom'; billTo = to; billRange = 'custom'; render(); };
     U.$('#f_inc', root).onchange = e => { includeScheduled = e.target.checked; render(); };
-
-    /* 日账单周期切换 */
-    root.querySelectorAll('[data-br]').forEach(o => o.onclick = () => {
-      if (o.dataset.br === 'custom') { billRange = 'custom'; render(); return; }
-      applyBillRange(o.dataset.br); render();
-    });
-    const bfFrom = U.$('#bf_from', root), bfTo = U.$('#bf_to', root);
-    if (bfFrom) bfFrom.onchange = e => { billFrom = e.target.value; billRange = 'custom'; render(); };
-    if (bfTo) bfTo.onchange = e => { billTo = e.target.value; billRange = 'custom'; render(); };
-
-    /* 含导入数据开关 */
-    const billInc = U.$('#bill_inc', root);
-    if (billInc) billInc.onchange = e => { includeImported = e.target.checked; render(); };
-    const billReimbOnly = U.$('#bill_reimb_only', root);
-    if (billReimbOnly) billReimbOnly.onchange = e => { billOnlyReimb = e.target.checked; render(); };
+    U.$('#f_imp', root).onchange = e => { includeImported = e.target.checked; render(); };
 
     /* 日账单每一行：点开/收起批注；点「编辑」按钮打开编辑弹窗 */
     root.querySelectorAll('.bill-item').forEach(tr => tr.onclick = e => {

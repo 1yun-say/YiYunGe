@@ -784,8 +784,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .app{display:block;height:auto;min-height:100vh}
   .sidebar{display:none!important}
   .main{display:block}
-  .topbar{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;position:sticky;top:0;z-index:30;
-    background:rgba(255,248,251,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  /* 手机端不再占一行显示「主页 / 日历」，只保留灵动岛安全距离 */
+  .topbar{display:none!important}
+  .view{padding-top:calc(10px + env(safe-area-inset-top))}
+  html,body{overscroll-behavior:none}
   .topbar h1{font-size:18px}
   .topbar .muted{display:none}
   .today-chip{display:none}
@@ -806,8 +808,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .fin-actions{flex:1;min-width:0;gap:7px}
   .fin-actions .btn{font-size:11px;padding:0 8px;white-space:nowrap;flex:1 1 0;min-width:0}
 
-  /* 视图底部留出底部导航空间，内容不被遮挡 */
-  .view{padding:10px 14px calc(78px + env(safe-area-inset-bottom));overflow-x:hidden}
+  /* 视图顶部留出灵动岛安全距离、底部留出底部导航空间 */
+  .view{padding:calc(10px + env(safe-area-inset-top)) 14px calc(78px + env(safe-area-inset-bottom));overflow-x:hidden}
 
   /* 多列布局一律重排为单列 */
   .grid{display:flex!important;flex-direction:column!important}
@@ -1463,3 +1465,57 @@ body.night .cl-row{background:var(--card)}
   .cal-month-dots span{font-size:10px}
 }
 body.night .cal-month-cell.today{background:var(--card)}
+
+/* ===== 手机端学员卡默认折叠：姓名与「排课」同一行并排、字号一致，点卡面展开 ===== */
+@media (max-width:820px){
+  .stu-card .stu-mini-book{display:none}
+  .stu-card.collapsed .stu-body,
+  .stu-card.collapsed .stu-foot{display:none}
+  .stu-card.collapsed .stu-code{display:none}
+  .stu-card.collapsed .stu-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 15px}
+  .stu-card.collapsed .stu-name{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden}
+  .stu-card.collapsed .stu-mini-book{
+    display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+    background:none;border:none;box-shadow:none;padding:2px 0;min-height:0;
+    font-size:15px;font-weight:700;line-height:1.4;color:var(--pink-600);
+  }
+}
+
+/* ===== 手机端课表：标题居中、月视图接近正方形且金额贴右下角、周视图收紧 ===== */
+@media (max-width:820px){
+  .sch-title-wrap{justify-content:center}
+  .sch-title{text-align:center;min-width:0}
+  .month-grid{gap:2px;align-items:start}
+  .mg-cell{aspect-ratio:1/1;min-height:0!important;padding:4px 3px!important;overflow:hidden;display:flex;flex-direction:column;gap:0}
+  .mg-date{font-size:10.5px;line-height:14px;margin-bottom:1px}
+  .mg-item{font-size:9.5px;line-height:14px;height:14px;padding:0 2px;margin-bottom:1px;flex:none}
+  .mg-sum{margin-top:auto;flex:none;text-align:right;font-size:9.5px;line-height:13px;color:var(--pink-600);font-weight:700}
+  .mg-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:2px;margin-top:auto;flex:none;font-size:9px;line-height:13px;color:var(--ink-3)}
+  .mg-foot .mg-sum{margin-top:0;font-size:9px;line-height:13px}
+  .cal-week-list{gap:6px}
+  .cal-week-row{padding:5px 9px}
+  .cal-week-dayhead{padding-bottom:4px;margin-bottom:4px}
+}
+
+/* ===== 手机端财务账单：同一天日期与课程连成整块、无分隔无间隙，只按天分开 ===== */
+@media (max-width:820px){
+  .bill-total{margin-bottom:8px;padding:10px 12px}
+  .bill-total .bt-item b{font-size:17px}
+  .bill-day{margin-bottom:8px;box-shadow:none}
+  .bill-day-title{padding:6px 10px 0;font-size:13px;background:none;border-bottom:none}
+  table.bill-table tr.bill-item,
+  table.bill-table tr.bill-day-head{border:none;border-radius:0;margin-bottom:0;padding:0;background:transparent;box-shadow:none}
+  table.bill-table tr.bill-item td{padding:0 10px;gap:10px;border-bottom:none}
+  .bill-item:last-child td{padding-bottom:6px}
+  .bill-main{font-size:12.5px}
+  .bill-sub{font-size:11px;margin-top:1px}
+  .bill-amt .bill-edit{margin-top:2px;padding:2px 8px;min-height:26px;font-size:11px}
+  .bill-note{padding:4px 7px;margin-top:3px}
+}
+
+/* ===== 手机端学员档案学科行：两列网格，「课时费」等字段完整显示 ===== */
+@media (max-width:820px){
+  .subj-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px}
+  .subj-row .sg,.subj-row .sj,.subj-row .fee,.subj-row .com,
+  .subj-row .dur,.subj-row .stj,.subj-row .sfq{flex:none;width:100%;min-width:0}
+}

@@ -23,7 +23,7 @@ const Students = (() => {
   const FREQ_RANK = { '1d': 7, '1w6': 6, '1w5': 5, '1w4': 4, '1w3': 3, '1w2': 2, '1w1': 1, '2w1': 0.5, 'once': 0, '': 0 };
   const freqName = v => (FREQ.find(f => f.v === v) || {}).name || '未设置';
   const freqRank = v => FREQ_RANK[v] || 0;
-  let kw = '', tab = 'all';
+  let kw = '', tab = 'active';   // 默认显示当前在读
 
   function ensureOrder() {
     const sts = DB.data.students;
@@ -83,13 +83,12 @@ const Students = (() => {
       <div class="tabs">
         <button class="tab ${tab === 'all' ? 'active' : ''}" data-tab="all">全部 ${all.length}</button>
         <button class="tab ${tab === 'active' ? 'active' : ''}" data-tab="active">在读 ${cnt('active')}</button>
-        <button class="tab ${tab === 'trial' ? 'active' : ''}" data-tab="trial">试课中 ${cnt('trial')}</button>
-        <button class="tab ${tab === 'paused' ? 'active' : ''}" data-tab="paused">暂停 ${cnt('paused')}</button>
-        <button class="tab ${tab === 'ended' ? 'active' : ''}" data-tab="ended">结课 ${cnt('ended')}</button>
+        <button class="tab hide-on-mobile ${tab === 'trial' ? 'active' : ''}" data-tab="trial">试课中 ${cnt('trial')}</button>
+        <button class="tab hide-on-mobile ${tab === 'paused' ? 'active' : ''}" data-tab="paused">暂停 ${cnt('paused')}</button>
+        <button class="tab hide-on-mobile ${tab === 'ended' ? 'active' : ''}" data-tab="ended">结课 ${cnt('ended')}</button>
       </div>
-      <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+      <div class="hide-on-mobile" style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
         <input class="input" id="stuKw" style="width:220px" placeholder="搜索学员 / 年级 / 学科 / 老师" value="${U.esc(kw)}">
-        <button class="btn btn-ghost btn-sm" data-act="importExcel">从Excel导入课时</button>
         <button class="btn btn-ghost btn-sm" data-act="sortFreq" title="按上课频率自动重排">按频率重排</button>
         <button class="btn btn-primary" data-act="new"><svg class="ico"><use href="#i-plus"/></svg>新建档案</button>
       </div>
@@ -102,6 +101,7 @@ const Students = (() => {
              <button class="btn btn-primary" style="margin-top:12px" data-act="new">按格式新建一个</button></div></div>`}`;
 
     const kwIn = U.$('#stuKw', root);
+    if (kwIn) {
     let composing = false;
     kwIn.addEventListener('compositionstart', () => composing = true);
     kwIn.addEventListener('compositionend', () => { composing = false; kwIn.dispatchEvent(new Event('input')); });
@@ -111,6 +111,7 @@ const Students = (() => {
       const pos = kwIn.selectionStart; render();
       const i = U.$('#stuKw'); if (i) { i.focus(); i.setSelectionRange(pos, pos); }
     });
+    }
     root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
     U.rebind(root, 'students', onClick);
 
@@ -132,7 +133,7 @@ const Students = (() => {
     const subs = DB.studentSubjects(s);
     const c = U.subColor((subs[0] || {}).subject || '其它');
     const stat = statOf(s);
-    return `<div class="stu-card ${s.status}" data-id="${s.id}" data-key="${s.id}">
+    return `<div class="stu-card ${s.status} ${U.isMobile() ? 'collapsed' : ''}" data-id="${s.id}" data-key="${s.id}">
       <div class="stu-top">
         <div class="stu-name">
           <span style="width:9px;height:9px;border-radius:50%;background:${c};flex:none"></span>
@@ -140,6 +141,7 @@ const Students = (() => {
           <span class="tag ${st.cls}">${st.name}</span>
         </div>
         <div class="stu-code mono">${U.esc(s.code)}</div>
+        <button class="btn btn-sm stu-mini-book" data-act="book">排课</button>
       </div>
       <div class="stu-body">
         ${subs.map(sb => `<div class="kv"><span class="k">${U.esc(sb.grade)}${U.esc(sb.subject)}</span>
@@ -147,7 +149,6 @@ const Students = (() => {
           <span class="tag secret" style="background:var(--pink-100);color:var(--pink-600)">抽${U.money(sb.commission)}</span>
           ${sb.teacherId ? `<span class="tag sky">${U.esc(DB.teacherName(sb.teacherId))}</span>` : ''}
           ${sb.freq ? `<span class="tag gray">${U.esc(freqName(sb.freq))}</span>` : ''}</div>`).join('')}
-        ${subs.length > 1 ? `<div class="kv muted" style="font-size:11px"><span class="k">多学科</span><b>每科老师/频率见上方各科目行</b></div>` : ''}
         ${(!subs.some(sb => sb.teacherId) && s.teacherId) ? `<div class="kv"><span class="k">授课老师</span><b>${U.esc(DB.teacherName(s.teacherId))}</b></div>` : ''}
         ${(!subs.some(sb => sb.freq) && s.freq) ? `<div class="kv"><span class="k">上课频率</span><b>${U.esc(freqName(s.freq))}</b></div>` : ''}
         <div class="kv"><span class="k">签约 / 已上</span><b>${U.esc(s.signDate || '-')} · ${stat.done}节</b></div>
@@ -180,6 +181,12 @@ const Students = (() => {
   }
 
   function onClick(e) {
+    // 手机端：点卡片空白处展开 / 收起详情，点具体按钮仍走各自动作
+    if (U.isMobile() && !e.target.closest('[data-act]')) {
+      const c = e.target.closest('.stu-card');
+      if (c) c.classList.toggle('collapsed');
+      return;
+    }
     const btn = e.target.closest('[data-act]'); if (!btn) return;
     const card = btn.closest('[data-id]');
     const s = card && DB.student(card.dataset.id);
@@ -192,7 +199,6 @@ const Students = (() => {
       case 'moveUp': reorder(s, -1); break;
       case 'moveDown': reorder(s, +1); break;
       case 'sortFreq': sortByFreq(); break;
-      case 'importExcel': importExcelFlow(); break;
       case 'del':
         U.confirm(`删除「${s.parentName}」的档案？其名下 ${DB.data.lessons.filter(l => l.studentId === s.id).length} 节课记录也会一并删除。`, () => {
           // 级联删除：该学员的课节也一并删除（写墓碑，让其他端同样消失）
@@ -213,14 +219,13 @@ const Students = (() => {
     const teachers = DB.data.teachers;
     const sbt = sb.teacherId || '';
     return `<div class="subj-row" data-sid="${sb.id}">
-      <input class="input sg" list="dl-grades" placeholder="年级（可自填）" value="${U.esc(sb.grade || '')}">
-      <input class="input sj" list="dl-subjects" placeholder="学科（可自填）" value="${U.esc(sb.subject || '')}">
+      <input class="input sg" list="dl-grades" placeholder="年级" value="${U.esc(sb.grade || '')}">
+      <input class="input sj" list="dl-subjects" placeholder="学科" value="${U.esc(sb.subject || '')}">
       <input class="input fee" type="number" min="0" placeholder="课时费" value="${sb.tuition || ''}">
       <input class="input com" type="number" min="0" placeholder="抽成" value="${sb.commission || ''}">
       <input class="input dur" type="number" min="15" step="15" placeholder="时长分" value="${sb.duration || ''}">
-      <select class="input stj">${teachers.map(t => `<option value="${t.id}" ${t.id === sbt ? 'selected' : ''}>${U.esc(t.name)}</option>`).join('')}${sbt ? '' : '<option value="" selected>老师（可空）</option>'}</select>
+      <select class="input stj">${teachers.map(t => `<option value="${t.id}" ${t.id === sbt ? 'selected' : ''}>${U.esc(t.name)}</option>`).join('')}${sbt ? '' : '<option value="" selected>老师</option>'}</select>
       <select class="input sfq">${FREQ.map(f => `<option value="${f.v}" ${f.v === (sb.freq || '') ? 'selected' : ''}>${f.name}</option>`).join('')}</select>
-      <button class="btn btn-icon delSubj" title="删除该学科"><svg class="ico"><use href="#i-trash"/></svg></button>
     </div>`;
   }
 
@@ -228,7 +233,6 @@ const Students = (() => {
     const isNew = !s;
     const init = s || { status: 'active', teacherId: '', note: '', studentName: '', trialDate: U.today(), signDate: U.today(), custom: [] };
     const subs = (s && Array.isArray(s.subjects) && s.subjects.length) ? s.subjects : [{ id: U.uid('sbj'), grade: '', subject: '', tuition: '', commission: '', duration: '' }];
-    const custom = (s && Array.isArray(s.custom)) ? s.custom.slice() : [];
     const cg = DB.data.settings.customGradesSubjects || { grades: [], subjects: [] };
     const teacherName0 = (s && s.teacherId) ? DB.teacherName(s.teacherId) : '';
     const teachers = DB.data.teachers;
@@ -238,14 +242,13 @@ const Students = (() => {
       okText: isNew ? '创建档案' : '保存修改',
       body: `
       <div class="field">
-        <label>签约日期 <span class="hint">自动规整：2026.4.20 / 26.4.20 / 260420 都行</span></label>
-        <input class="input mono" id="f_date" value="${U.esc(init.signDate || '')}" placeholder="如 260820 或 2026.8.20">
-        <span class="fmt-hint" id="dateHint"></span>
+        <label>签约日期</label>
+        <input class="input mono" id="f_date" value="${U.esc(init.signDate || '')}">
       </div>
-      <div class="field"><label>学生姓名 <span class="hint">必填，作为档案主名称</span></label><input class="input" id="f_sname" value="${U.esc(init.parentName || init.studentName || '')}" placeholder="如 李明"></div>
+      <div class="field"><label>学生姓名</label><input class="input" id="f_sname" value="${U.esc(init.parentName || init.studentName || '')}"></div>
       <div class="row">
-        <div class="field"><label>授课老师 <span class="hint">直接手填；新老师会自动进名册，同名不重复建</span></label>
-          <input class="input" id="f_tname" list="dl-teachers" value="${U.esc(teacherName0)}" placeholder="如 王老师 / 李老师">
+        <div class="field"><label>授课老师</label>
+          <input class="input" id="f_tname" list="dl-teachers" value="${U.esc(teacherName0)}">
           <datalist id="dl-teachers">${teachers.map(t => `<option value="${U.esc(t.name)}">`).join('')}</datalist>
         </div>
         <div class="field"><label>状态</label>
@@ -253,42 +256,36 @@ const Students = (() => {
             ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === init.status ? 'selected' : ''}>${v.name}</option>`).join('')}
           </select></div>
       </div>
-      <div class="field"><label>上课频率 <span class="hint">用于自动排序，高频学员排前面（不固定可留空）</span></label>
+      <div class="field"><label>上课频率</label>
         <select class="input" id="f_freq">
           ${FREQ.map(f => `<option value="${f.v}" ${f.v === (init.freq || '') ? 'selected' : ''}>${f.name}</option>`).join('')}
         </select></div>
       <div class="field" id="trialWrap" style="display:${init.status === 'trial' ? 'flex' : 'none'}">
-        <label>试课日期 <span class="hint">次日自动生成回访提醒</span></label>
+        <label>试课日期</label>
         <input type="date" class="input" id="f_trial" value="${init.trialDate || U.today()}">
       </div>
       <div class="divider"></div>
       <div class="field" style="margin-bottom:0">
-        <label>学科与课时 <span class="hint">一个学生可上多科（语数英等）；每行一个学科，回车加一行；年级/学科可下拉选，也可直接手填自定义</span></label>
+        <label>学科与课时</label>
         <datalist id="dl-grades">${DB.GRADES.concat(cg.grades).map(g => `<option value="${U.esc(g)}">`).join('')}</datalist>
         <datalist id="dl-subjects">${DB.SUBJECTS.concat(cg.subjects).map(x => `<option value="${U.esc(x)}">`).join('')}</datalist>
         <div id="subjWrap" style="display:flex;flex-direction:column;gap:8px;margin-bottom:9px"></div>
         <button class="btn btn-sm btn-ghost" id="addSubj">＋ 添加学科</button>
       </div>
       <div class="divider"></div>
-      <div class="field" style="margin-bottom:0">
-        <label>自定义信息 <span class="hint">可自由添加「家长微信 / 校区 / 接送人」等字段，支持改名与删除</span></label>
-        <div id="customWrap" style="display:flex;flex-direction:column;gap:8px;margin-bottom:9px"></div>
-        <button class="btn btn-sm btn-ghost" id="addCustom">＋ 添加字段</button>
-      </div>
-      <div class="divider"></div>
-      <div class="field"><label>备注 <span class="hint">家长性格、特殊要求、孩子情况</span></label>
-        <textarea class="input" id="f_note" placeholder="例：妈妈很关注细节，每节课后一定要文字反馈；孩子函数薄弱。">${U.esc(init.note || '')}</textarea></div>`,
+      <div class="field"><label>备注</label>
+        <textarea class="input" id="f_note">${U.esc(init.note || '')}</textarea></div>`,
       onOk: b => { const r = gatherStudent(b, isNew, s); return r.ok; }
     });
 
-    wireStudentModal(m, subs, custom, cg, teachers, isNew, s);
+    wireStudentModal(m, subs);
   }
 
   /* 收集并校验学员表单 → 返回 {ok:true,o} 或 {ok:false}（已 toast 原因） */
   function gatherStudent(b, isNew, s) {
     const dateStr = U.$('#f_date', b).value.trim();
     const signDate = DB.normDateFlexible(dateStr);
-    if (!signDate) { U.toast('签约日期无法识别，请按 260820 或 2026.8.20 格式', 'warn'); return { ok: false }; }
+    if (!signDate) { U.toast('签约日期格式不对', 'warn'); return { ok: false }; }
     const parentName = U.$('#f_sname', b).value.trim();
     if (!parentName) { U.toast('请填写学生姓名', 'warn'); return { ok: false }; }
     const rows = Array.from(U.$('#subjWrap', b).querySelectorAll('.subj-row'));
@@ -308,19 +305,12 @@ const Students = (() => {
       subjects.push({ id: r.dataset.sid || U.uid('sbj'), grade, subject, tuition, commission, duration: duration || 60, teacherId: subTeacherId, freq: subFreq, fixed: ((DB.student(s ? s.id : '') || {}).subjects || []).find(x => x.id === r.dataset.sid)?.fixed || [] });
     }
     if (!subjects.length) { U.toast('请至少填写一个学科', 'warn'); return { ok: false }; }
-    // 自定义字段：收集非空的 label+value
-    const customRows = Array.from(U.$('#customWrap', b).querySelectorAll('.cust-row'));
-    const customF = customRows.map(r => ({
-      id: r.dataset.cid || U.uid('cf'),
-      label: (r.querySelector('.cl') || {}).value.trim(),
-      value: (r.querySelector('.cv') || {}).value.trim()
-    })).filter(c => c.label || c.value);
     const teacherId = DB.resolveTeacher(U.$('#f_tname', b).value);
     const o = {
       signDate, parentName, studentName: '',
       teacherId, status: U.$('#f_st', b).value, freq: U.$('#f_freq', b).value || '',
       trialDate: U.$('#f_trial', b).value, note: U.$('#f_note', b).value.trim(),
-      custom: customF,
+      custom: isNew ? [] : (s.custom || []),
       grade: subjects[0].grade, subject: subjects[0].subject,
       tuition: subjects[0].tuition, commission: subjects[0].commission, duration: subjects[0].duration,
       subjects
@@ -343,51 +333,21 @@ const Students = (() => {
     return { ok: true };
   }
 
-  /* 模态打开后：绑定学科/自定义字段动态增删、日期实时规整提示 */
-  function wireStudentModal(m, subs, custom, cg, teachers, isNew, s) {
+  /* 模态打开后：绑定学科动态增删与试课日期显示 */
+  function wireStudentModal(m, subs) {
     const wrap = U.$('#subjWrap', m.body);
     wrap.innerHTML = subs.map(subjRowHTML).join('');
-    const refreshAddBtn = () => {
-      const rows = wrap.querySelectorAll('.subj-row');
-      U.$('#addSubj', m.body).onclick = () => { wrap.insertAdjacentHTML('beforeend', subjRowHTML({ id: U.uid('sbj'), grade: '', subject: '', tuition: '', commission: '', duration: '' })); bindRows(); };
+    U.$('#addSubj', m.body).onclick = () => {
+      wrap.insertAdjacentHTML('beforeend', subjRowHTML({ id: U.uid('sbj'), grade: '', subject: '', tuition: '', commission: '', duration: '' }));
+      bindRows();
     };
     function bindRows() {
       wrap.querySelectorAll('.subj-row').forEach(r => {
-        r.querySelector('.delSubj').onclick = () => {
-          if (wrap.querySelectorAll('.subj-row').length <= 1) { U.toast('至少保留一个学科', 'warn'); return; }
-          r.remove();
-        };
-        // 在最后一个学科的「时长」框回车 → 新增一行
         const dur = r.querySelector('.dur');
         dur.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); U.$('#addSubj', m.body).click(); const last = wrap.querySelectorAll('.subj-row'); last[last.length - 1].querySelector('.sg').focus(); } };
       });
     }
-    bindRows(); refreshAddBtn();
-
-    /* 自定义字段：可增删、改名 */
-    const cwrap = U.$('#customWrap', m.body);
-    const custRowHTML = c => `<div class="cust-row" data-cid="${c.id || ''}">
-      <input class="input cl" placeholder="字段名，如 家长微信" value="${U.esc(c.label || '')}">
-      <input class="input cv" placeholder="字段内容" value="${U.esc(c.value || '')}">
-      <button class="btn btn-icon delCust" title="删除字段"><svg class="ico"><use href="#i-trash"/></svg></button>
-    </div>`;
-    cwrap.innerHTML = custom.map(custRowHTML).join('');
-    const bindCust = () => cwrap.querySelectorAll('.cust-row').forEach(r => {
-      r.querySelector('.delCust').onclick = () => r.remove();
-    });
-    bindCust();
-    U.$('#addCustom', m.body).onclick = () => { cwrap.insertAdjacentHTML('beforeend', custRowHTML({ id: U.uid('cf') })); bindCust(); };
-
-    // 日期实时规整提示
-    const dateIn = U.$('#f_date', m.body), hint = U.$('#dateHint', m.body);
-    const upd = () => {
-      const v = dateIn.value.trim();
-      if (!v) { hint.textContent = ''; hint.className = 'fmt-hint'; return; }
-      const iso = DB.normDateFlexible(v);
-      if (iso) { hint.textContent = '规整为：' + iso.replace(/-/g, '').slice(2) + '（' + iso + '）'; hint.className = 'fmt-hint ok'; }
-      else { hint.textContent = '无法识别，请按 260820 或 2026.8.20 格式'; hint.className = 'fmt-hint bad'; }
-    };
-    dateIn.oninput = upd; upd();
+    bindRows();
     const stSel = U.$('#f_st', m.body), trialWrap = U.$('#trialWrap', m.body);
     stSel.onchange = () => trialWrap.style.display = stSel.value === 'trial' ? 'flex' : 'none';
   }

@@ -5,6 +5,33 @@ const Schedule = (() => {
   const DAY_START = 8 * 60, DAY_END = 23 * 60;   // 8:00 - 23:00，1 分钟 = 1px
   const LESSON_ALPHA_DEFAULT = 0.32;             // 普通课块默认不透明度
   const DEFAULT_LESSON_DURATION = 60;            // 默认课时长（分钟）
+  // 排课自动换色：从莫兰迪色板随机取，避开最近用过的颜色
+  const BOOK_COLORS = Array.from(new Set(Object.values(U.WEEK_MUTED)));
+  let recentBookColors = [];
+  function nextBookColor() {
+    let pool = BOOK_COLORS.filter(c => !recentBookColors.includes(c));
+    if (!pool.length) pool = BOOK_COLORS;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    rememberBookColor(pick);
+    return pick;
+  }
+  function rememberBookColor(c) {
+    if (!c) return;
+    recentBookColors = [c, ...recentBookColors.filter(x => x !== c)].slice(0, 3);
+  }
+  // 颜色 + 透明度的实时联动与色块预览（新建/编辑弹窗共用）
+  function wireColorPreview(m, colorId, alphaId, pctId, prevId) {
+    const upd = () => {
+      const c = U.$(colorId, m.body), a = U.$(alphaId, m.body);
+      if (!c || !a) return;
+      const p = U.$(pctId, m.body); if (p) p.textContent = Math.round(+a.value * 100) + '%';
+      const prev = U.$(prevId, m.body); if (prev) prev.style.background = rgba(c.value, +a.value);
+    };
+    m.body.addEventListener('input', e => {
+      if (e.target && (e.target.id === colorId.slice(1) || e.target.id === alphaId.slice(1))) upd();
+    });
+    upd();
+  }
   // 电脑端默认月视图（最常用），手机端默认周视图（一眼看一周）
   let mode = U.isMobile() ? 'week' : 'month';
   let anchor = U.today();
@@ -79,7 +106,6 @@ const Schedule = (() => {
     const root = U.$('#view');
     if (!root || App.route !== 'schedule') return;
     root.innerHTML = `
-      <div class="edit-time"><svg class="ico"><use href="#i-bell"/></svg>上次编辑：${U.fmtTime(DB.data.meta.lastLessonEdit)}</div>
       <div class="sch-toolbar">
         <div class="sch-nav">
           <div class="tabs">
@@ -90,7 +116,6 @@ const Schedule = (() => {
           <button class="btn btn-ghost btn-sm" data-act="prev">&#8249;</button>
           <div class="sch-title-wrap">
             <div class="sch-title">${titleText()}</div>
-            <button class="btn btn-ghost btn-sm" data-act="today">回到今天</button>
           </div>
           <button class="btn btn-ghost btn-sm" data-act="next">&#8250;</button>
         </div>
@@ -99,10 +124,10 @@ const Schedule = (() => {
           <label class="switch-row" style="margin:0;cursor:pointer;font-size:12px;color:var(--ink-2)">
             <input type="checkbox" id="schShowImp" ${showImported ? 'checked' : ''}> 显示导入抽成
           </label>
-          ${(mode === 'year' || (U.isMobile() && mode !== 'week')) ? '' : `<button class="btn btn-primary" data-act="book"><svg class="ico"><use href="#i-plus"/></svg>排课</button>`}
         </div>
       </div>
-      <div id="schBody"></div>`;
+      <div id="schBody"></div>
+      <div class="edit-time" style="display:flex;justify-content:flex-end;margin-top:12px"><svg class="ico"><use href="#i-bell"/></svg>上次编辑：${U.fmtTime(DB.data.meta.lastLessonEdit)}</div>`;
 
     const body = U.$('#schBody', root);
     if (mode === 'week') renderWeek(body);
@@ -111,6 +136,7 @@ const Schedule = (() => {
 
     root.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
       mode = b.dataset.m;
+      anchor = U.today();   // 切年 / 月 / 周视图默认回到今天，不再需要「回到今天」按钮
       DB.data.settings.scheduleMode = mode; DB.save();
       render();
     });
@@ -202,7 +228,7 @@ const Schedule = (() => {
               <span class="wd">${U.wdName(d)}</span><span class="dn">${+d.slice(8)}</span>
               <span class="cnt">${ls.length ? ls.length + ' 节' : '无'}</span>
             </div>
-            ${ls.length ? ls.map(l => lessonCardMobile(l)).join('') : '<div class="cal-empty-mini">这天没课</div>'}
+            ${ls.length ? ls.map(l => lessonCardMobile(l)).join('') : ''}
           </div>`;
         }).join('')}
       </div>`;
@@ -412,7 +438,7 @@ const Schedule = (() => {
       const gross = ls.reduce((s, l) => s + (+l.tuition || 0), 0);
       return `<div class="mg-cell ${day.slice(0, 7) !== mm ? 'out' : ''} ${day === t ? 'today' : ''}" data-day="${day}">
           <div class="mg-date">${+day.slice(8)}</div>
-          ${ls.slice(0, U.isMobile() ? 2 : 3).map(l => {
+          ${ls.slice(0, U.isMobile() ? 1 : 3).map(l => {
         const s = DB.student(l.studentId) || { parentName: '?' };
         const isImp = !!l.importedCommission;
         const sub = currentSub(l);
@@ -423,13 +449,13 @@ const Schedule = (() => {
         return `<div class="mg-item ${isImp ? 'imported' : ''}" data-lid="${l.id}" title="${tip}" style="border-left-color:${c};background:${isImp ? '#f5f5f5' : rgba(c, .12)}">
             ${timeLabel}${U.esc(s.parentName)}</div>`;
       }).join('')}
-          ${ls.length > (U.isMobile() ? 2 : 3) ? `<div class="mg-item" style="border-left-color:#ccc;background:#f6f2f4">+${ls.length - (U.isMobile() ? 2 : 3)} 节</div>` : ''}
-          ${ls.length ? `<div class="mg-sum ${pub ? '' : 'secret'}">${pub ? U.money(gross) : U.money(profit)}</div>` : ''}
+          ${!U.isMobile() && ls.length > 3 ? `<div class="mg-item" style="border-left-color:#ccc;background:#f6f2f4">+${ls.length - 3} 节</div>` : ''}
+          ${U.isMobile() && ls.length > 1
+        ? `<div class="mg-foot"><span>+${ls.length - 1} 节</span><div class="mg-sum ${pub ? '' : 'secret'}">${pub ? U.money(gross) : U.money(profit)}</div></div>`
+        : (ls.length ? `<div class="mg-sum ${pub ? '' : 'secret'}">${pub ? U.money(gross) : U.money(profit)}</div>` : '')}
         </div>`;
     }).join('')}
-    </div>
-    <p class="muted" style="font-size:11.5px;margin-top:10px">
-      右下角金额：${pub ? '当日课时费流水' : '当日实际到手'}；点击日期格进入该周视图，双击空白处快速排课。</p>`;
+    </div>`;
 
     box.querySelectorAll('.mg-cell').forEach(c => {
       c.addEventListener('click', e => {
@@ -465,7 +491,7 @@ const Schedule = (() => {
 
     box.innerHTML = `
     <div class="grid g4" style="margin-bottom:16px">
-      <div class="stat"><div class="lab">${y} 年总课时</div><div class="val">${totalC}</div><div class="sub">节</div></div>
+      <div class="stat"><div class="lab">${y} 年总课时</div><div class="val">${totalC} <span style="font-size:12px;font-weight:400">节</span></div></div>
       <div class="stat"><div class="lab">我的抽成</div><div class="val">${U.money(totalCommission)}</div></div>
       <div class="stat hl secret"><div class="lab">全年实际到手</div><div class="val">${U.money(totalP)}</div>
         <div class="sub">占流水 ${totalG ? Math.round(totalP / totalG * 100) : 0}%</div></div>
@@ -530,6 +556,7 @@ const Schedule = (() => {
     const incomeNote = U.$('#f_inote', b).value.trim();
     let conf = 0;
     const bcolor = U.$('#f_color', b).value, balpha = +U.$('#f_alpha', b).value || LESSON_ALPHA_DEFAULT;
+    rememberBookColor(bcolor);
     dates.forEach(date => {
       const l = {
         id: U.uid('les'), _mt: Date.now(), studentId: stu.id, subjectId: sub.id,
@@ -602,8 +629,7 @@ const Schedule = (() => {
     const cur = DB.student(sid);
     const subs = DB.studentSubjects(cur);
     const fixed0 = (subs[0] || {}).fixed || [];
-    const defSubj = (subs[0] || {}).subject || '其它';
-    const defColor = U.WEEK_MUTED[defSubj] || '#c98b94';
+    const defColor = nextBookColor();
     const presetWds = fixed0.map(f => f.wd);
     const initMode = fixed0.length ? 'week' : 'none';
     const initStart = preset.start || (fixed0.length ? fixed0[0].start : (lastStartFor(sid) || '19:00'));
@@ -614,11 +640,9 @@ const Schedule = (() => {
         <select class="input" id="f_s">${stus.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${U.esc(s.parentName)}（${DB.studentSubjects(s).map(x => x.grade + x.subject).join('/')}）</option>`).join('')}</select></div>
       <div class="field"><label>学科</label>
         <select class="input" id="f_sub">${subs.map(sb => `<option value="${sb.id}" ${sb.id === (subs[0] || {}).id ? 'selected' : ''}>${U.esc(sb.grade + sb.subject)} · ${U.money(sb.tuition)}/${sb.duration}分</option>`).join('')}</select></div>
-      <div class="row">
-        <div class="field"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
-        <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
-        <div class="field"><label>时长（分钟）</label><input type="number" class="input" id="f_len" value="${subs[0] ? subs[0].duration : 60}" min="15" step="15"></div>
-      </div>
+      <div class="field"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
+      <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
+      <div class="field"><label>时长（分钟）</label><input type="number" class="input" id="f_len" value="${subs[0] ? subs[0].duration : 60}" min="15" step="15"></div>
       <div class="field"><label>重复方式</label>
         <select class="input" id="f_rep">
           <option value="none">不重复（仅这一次）</option>
@@ -627,24 +651,22 @@ const Schedule = (() => {
           <option value="contig">连续 N 周（同一星期）</option>
         </select></div>
       <div class="field" id="wdWrap" style="display:${fixed0.length ? 'flex' : 'none'};flex-wrap:wrap;gap:10px;align-items:center">
-        <span class="hint" style="width:100%">选择每周哪些天上课（可多选）：</span>
         ${[1, 2, 3, 4, 5, 6, 0].map(wd => `<label style="display:flex;align-items:center;gap:4px;font-size:13px;cursor:pointer">
           <input type="checkbox" class="wd-chk" value="${wd}" ${presetWds.includes(wd) ? 'checked' : ''}>周${WD_SHORT[wd]}</label>`).join('')}
       </div>
       <div class="field" id="weeksWrap" style="display:${fixed0.length ? 'flex' : 'none'}"><label>重复周数</label><input type="number" class="input" id="f_weeks" value="12" min="1" max="52" style="width:120px"></div>
       <div class="field"><label class="switch-row" style="margin:0;cursor:pointer">
-        <input type="checkbox" id="f_fixed" ${fixed0.length ? 'checked' : ''}> 设为该学员该科「固定上课时间」（下次排课本科自动带出）</label></div>
-      <div class="field secret"><label>批注（报销支出）</label><input class="input" id="f_inote" placeholder="如：买资料50、交通30（数字自动算作报销支出）"></div>
-      <div class="row">
-        <div class="field"><label>状态</label>
-          <select class="input" id="f_st"><option value="scheduled">待上课</option><option value="done">已完成</option></select></div>
-        <div class="field"><label>课堂备注 / 反馈</label><input class="input" id="f_n" placeholder="选填，如：本次讲解期中卷"></div>
-      </div>
+        <input type="checkbox" id="f_fixed" ${fixed0.length ? 'checked' : ''}> 设为固定上课时间</label></div>
+      <div class="field secret"><label>批注</label><input class="input" id="f_inote"></div>
+      <div class="field"><label>状态</label>
+        <select class="input" id="f_st"><option value="scheduled">待上课</option><option value="done">已完成</option></select></div>
+      <div class="field"><label>课堂备注</label><input class="input" id="f_n"></div>
       <div class="field"><label>课程颜色</label>
-        <div style="display:flex;align-items:center;gap:10px">
-          <input type="color" class="input" id="f_color" value="${defColor}" style="width:46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
-          <input type="range" min="0.1" max="0.95" step="0.05" id="f_alpha" value="0.32" style="flex:1;max-width:220px">
-          <span id="f_alpha_v" style="font-size:12px;color:var(--ink-2);min-width:44px;text-align:right">32%</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0">
+          <input type="color" class="input" id="f_color" value="${defColor}" style="width:46px;flex:0 0 46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
+          <span id="f_color_prev" style="width:34px;flex:0 0 34px;height:24px;border-radius:6px;border:1px solid var(--line-2);background:${rgba(defColor, LESSON_ALPHA_DEFAULT)}"></span>
+          <input type="range" min="0.1" max="0.95" step="0.05" id="f_alpha" value="${LESSON_ALPHA_DEFAULT}" style="flex:1;min-width:0;width:100%">
+          <span id="f_alpha_v" style="font-size:12px;color:var(--ink-2);flex:0 0 40px;text-align:right">${Math.round(LESSON_ALPHA_DEFAULT * 100)}%</span>
         </div></div>
       <div id="conf"></div>`,
       onOk: b => {
@@ -654,6 +676,7 @@ const Schedule = (() => {
       }
     });
     wireBookChange(m);
+    wireColorPreview(m, '#f_color', '#f_alpha', '#f_alpha_v', '#f_color_prev');
   }
 
   function bookFor(sid, cb) { book(sid, {}, cb); }
@@ -676,32 +699,29 @@ const Schedule = (() => {
       ${ov.length ? `<div class="tag alert" style="margin-bottom:11px">该时段与 ${ov.length} 节课重叠：${ov.map(x => {
         const y = DB.student(x.studentId) || {}; return U.esc((y.parentName || '?') + ' ' + x.start);
       }).join('、')}</div>` : ''}
-      <div class="row">
-        <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${l.date}"></div>
-        <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${l.start}" step="900"></div>
-        <div class="field"><label>时长</label><input type="number" class="input" id="f_len" value="${l.duration}" min="15" step="15"></div>
-      </div>
-      <div class="row">
-        <div class="field"><label>课时费（家长端）</label><input type="number" class="input" id="f_fee" value="${l.tuition}"></div>
-        <div class="field secret"><label>我的抽成</label><input type="number" class="input" id="f_com" value="${l.commission}"></div>
-        <div class="field"><label>状态</label><select class="input" id="f_st">
-          <option value="scheduled" ${l.status === 'scheduled' ? 'selected' : ''}>待上课</option>
-          <option value="done" ${l.status === 'done' ? 'selected' : ''}>已完成</option>
-          <option value="cancelled" ${l.status === 'cancelled' ? 'selected' : ''}>已取消 / 请假</option>
-        </select></div>
-      </div>
-      <div class="field secret"><label>批注（报销支出）</label><input class="input" id="f_inote" placeholder="如：买资料50、交通30（数字自动算作报销支出）" value="${U.esc(l.incomeNote || '')}"></div>
+      <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${l.date}"></div>
+      <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${l.start}" step="900"></div>
+      <div class="field"><label>时长</label><input type="number" class="input" id="f_len" value="${l.duration}" min="15" step="15"></div>
+      <div class="field"><label>课时费（家长端）</label><input type="number" class="input" id="f_fee" value="${l.tuition}"></div>
+      <div class="field secret"><label>我的抽成</label><input type="number" class="input" id="f_com" value="${l.commission}"></div>
+      <div class="field"><label>状态</label><select class="input" id="f_st">
+        <option value="scheduled" ${l.status === 'scheduled' ? 'selected' : ''}>待上课</option>
+        <option value="done" ${l.status === 'done' ? 'selected' : ''}>已完成</option>
+        <option value="cancelled" ${l.status === 'cancelled' ? 'selected' : ''}>已取消 / 请假</option>
+      </select></div>
+      <div class="field secret"><label>批注</label><input class="input" id="f_inote" value="${U.esc(l.incomeNote || '')}"></div>
       <div class="field"><label>课程颜色</label>
-        <div style="display:flex;align-items:center;gap:10px">
-          <input type="color" class="input" id="f_color" value="${lessonColorHex(l)}" style="width:46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
-          <input type="range" min="0.1" max="0.95" step="0.05" id="f_alpha" value="${lessonAlpha(l, false)}" style="flex:1;max-width:220px">
-          <span id="f_alpha_v" style="font-size:12px;color:var(--ink-2);min-width:44px;text-align:right">${Math.round(lessonAlpha(l, false) * 100)}%</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0">
+          <input type="color" class="input" id="f_color" value="${lessonColorHex(l)}" style="width:46px;flex:0 0 46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
+          <span id="f_color_prev" style="width:34px;flex:0 0 34px;height:24px;border-radius:6px;border:1px solid var(--line-2);background:${rgba(lessonColorHex(l), lessonAlpha(l, false))}"></span>
+          <input type="range" min="0.1" max="0.95" step="0.05" id="f_alpha" value="${lessonAlpha(l, false)}" style="flex:1;min-width:0;width:100%">
+          <span id="f_alpha_v" style="font-size:12px;color:var(--ink-2);flex:0 0 40px;text-align:right">${Math.round(lessonAlpha(l, false) * 100)}%</span>
         </div></div>
       ${ov.length ? `<div class="field"><label>重叠区颜色（本课时与 ${ov.length} 节课时间重叠时显示）</label>
         <div style="display:flex;align-items:center;gap:10px">
-          <input type="color" class="input" id="f_oc" value="${overlapCfg().color}" style="width:46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
-          <input type="range" min="0.1" max="0.95" step="0.05" id="f_oa" value="${overlapCfg().alpha}" style="flex:1;max-width:220px">
-          <span id="f_oa_v" style="font-size:12px;color:var(--ink-2);min-width:44px;text-align:right">${Math.round(overlapCfg().alpha * 100)}%</span>
+          <input type="color" class="input" id="f_oc" value="${overlapCfg().color}" style="width:46px;flex:0 0 46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
+          <input type="range" min="0.1" max="0.95" step="0.05" id="f_oa" value="${overlapCfg().alpha}" style="flex:1;min-width:0;width:100%">
+          <span id="f_oa_v" style="font-size:12px;color:var(--ink-2);flex:0 0 40px;text-align:right">${Math.round(overlapCfg().alpha * 100)}%</span>
         </div></div>` : ''}
       <div class="field"><label>授课老师</label><select class="input" id="f_tid">
         ${DB.data.teachers.map(t => `<option value="${t.id}" ${t.id === l.teacherId ? 'selected' : ''}>${U.esc(t.name)}</option>`).join('')}
@@ -713,6 +733,7 @@ const Schedule = (() => {
       </div>`,
       onOk: b => commitEditLesson(b, l, future),
     });
+    wireColorPreview(modal, '#f_color', '#f_alpha', '#f_alpha_v', '#f_color_prev');
     modal.body.addEventListener('click', e => {
       if (e.target.id === 'btnDone') { l.status = 'done'; l._mt = Date.now(); DB.save(); DB.touch('lesson'); if (window.Sync) window.Sync.push().catch(()=>{}); render(); U.toast('已标记完成'); e.target.closest('.mask').remove(); }
       if (e.target.id === 'btnDel') {
@@ -724,7 +745,6 @@ const Schedule = (() => {
       }
     });
     modal.body.addEventListener('input', e => {
-      if (e.target.id === 'f_alpha') { const v = U.$('#f_alpha_v', modal.body); if (v) v.textContent = Math.round(+e.target.value * 100) + '%'; }
       if (e.target.id === 'f_oa') { const v = U.$('#f_oa_v', modal.body); if (v) v.textContent = Math.round(+e.target.value * 100) + '%'; }
     });
     // 选「从此以后」时禁用日期（保持各节原日期），仅改时间/费用

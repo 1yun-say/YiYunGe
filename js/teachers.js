@@ -12,8 +12,11 @@ const Teachers = (() => {
     const tRank = (() => {
       const map = {};
       DB.data.lessons.filter(l => l.status === 'done').forEach(l => {
-        const tid = l.teacherId || (DB.student(l.studentId) || {}).teacherId || '';
-        if (!map[tid]) map[tid] = { tid, name: DB.teacherName(tid), count: 0, teacherPay: 0, profit: 0 };
+        let tid = l.teacherId || (DB.student(l.studentId) || {}).teacherId || '';
+        // 「未指派」(含空值和残留的重名记录) 统一归到同一桶，排行榜不再出现多个未指派
+        const tn = DB.teacherName(tid);
+        if (!tid || tn === '未指派') tid = '';
+        if (!map[tid]) map[tid] = { tid, name: tid ? tn : '未指派', count: 0, teacherPay: 0, profit: 0 };
         const g = map[tid];
         g.count++;
         g.teacherPay += l.importedCommission ? 0 : Math.max(0, (+l.tuition || 0) - (+l.commission || 0));

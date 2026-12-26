@@ -58,43 +58,17 @@ const App = (() => {
 
   function quickAddMenu() {
     U.modal({
-      title: '快速新建', hideFoot: true,
-      body: `<div class="grid g2" style="gap:10px">
-        ${[['todo', '提醒事项', '记一件今天要做的事'], ['student', '学员档案', '按你的编码格式新建'],
-        ['lesson', '排课', '给学员安排上课时间'], ['phrase', '常用话术', '存一条标准回复']]
-          .map(([k, n, d]) => `<button class="btn btn-ghost" data-q="${k}"
-            style="flex-direction:column;align-items:flex-start;padding:14px;height:auto;text-align:left">
-            <b style="font-size:13.5px">${n}</b><span class="muted" style="font-size:11.5px">${d}</span></button>`).join('')}
+      title: '新建', hideFoot: true,
+      body: `<div class="row" style="gap:10px">
+        ${[['student', '学员档案'], ['lesson', '排课']]
+          .map(([k, n]) => `<button class="btn btn-ghost" data-q="${k}"
+            style="min-height:66px;font-size:15px;font-weight:600">${n}</button>`).join('')}
       </div>`
     }).body.addEventListener('click', e => {
       const b = e.target.closest('[data-q]'); if (!b) return;
       e.target.closest('.mask').remove();
-      switch (b.dataset.q) {
-        case 'todo':
-          U.modal({
-            title: '新建提醒事项',
-            body: `<div class="field"><label>任务内容</label><input class="input" id="q_t" placeholder="例如：给李妈妈发本周课表"></div>
-              <div class="row"><div class="field"><label>归属</label><select class="input" id="q_slot">
-                <option value="" selected>不选（按时间）</option>
-                <option value="am">上午</option>
-                <option value="pm">下午</option></select></div>
-              <div class="field"><label>优先级（可选）</label><select class="input" id="q_p">
-                <option value="" selected>不选</option>
-                ${Todo.P.map(p => `<option value="${p.v}">${p.name}</option>`).join('')}</select></div>
-              <div class="field"><label>日期</label><input type="date" class="input" id="q_d" value="${U.today()}"></div></div>`,
-            onOk: bd => {
-              const t = U.$('#q_t', bd).value.trim(); if (!t) { U.toast('请填写内容', 'warn'); return false; }
-              const pv = U.$('#q_p', bd).value;
-              const sv = U.$('#q_slot', bd).value;
-              Todo.add({ title: t, priority: pv === '' ? null : +pv, date: U.$('#q_d', bd).value, status: 'pending', slot: sv || Todo.defaultSlot() });
-              refreshBadge(); go(route); U.toast('已添加');
-            }
-          });
-          break;
-        case 'student': Students.edit(null); break;
-        case 'lesson': Schedule.book(null, {}, () => go(route)); break;
-        case 'phrase': Phrases.edit ? Phrases.edit(null) : go('scripts'); break;
-      }
+      if (b.dataset.q === 'student') Students.edit(null);
+      else if (b.dataset.q === 'lesson') Schedule.book(null, {}, () => go(route));
     });
   }
 

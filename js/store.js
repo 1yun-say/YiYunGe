@@ -272,6 +272,7 @@ const DB = (() => {
         migrateRecurrence(d);
         migrateMT(d);
         migrateDropPriority(d);
+        migrateUnassignedTeachers(d);
         return d;
       }
     } catch (e) {
@@ -521,6 +522,19 @@ const DB = (() => {
     return d;
   }
 
+  // v2.18.0：历史上可能误建多条名为「未指派」的重名老师，导致名册和排行榜出现好几个「未指派」。
+  // 合并为一条，并把学员 / 课时对旧 id 的引用一并指过去，不丢任何关联。
+  function migrateUnassignedTeachers(d) {
+    if (!d || !Array.isArray(d.teachers)) return d;
+    const dup = d.teachers.filter(t => t && String(t.name || '').trim() === '未指派');
+    if (dup.length < 2) return d;
+    const keep = dup[0].id, drop = new Set(dup.slice(1).map(t => t.id));
+    d.teachers = d.teachers.filter(t => !drop.has(t.id));
+    (d.students || []).forEach(s => { if (s && drop.has(s.teacherId)) s.teacherId = keep; });
+    (d.lessons || []).forEach(l => { if (l && drop.has(l.teacherId)) l.teacherId = keep; });
+    return d;
+  }
+
   function lessonsIn(a, b, opt = {}) {
     return data.lessons.filter(l => l.date >= a && l.date <= b && (opt.withCancelled || l.status !== 'cancelled'));
   }
@@ -687,6 +701,7 @@ const DB = (() => {
     migrateMT(d);
     migrateTemplateAmPm(d);
     migrateDropPriority(d);
+    migrateUnassignedTeachers(d);
     return d;
   }
 
