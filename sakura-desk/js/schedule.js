@@ -645,18 +645,16 @@ const Schedule = (() => {
         <select class="input" id="f_s">${stus.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${U.esc(s.parentName)}（${DB.studentSubjects(s).map(x => x.grade + x.subject).join('/')}）</option>`).join('')}</select></div>
       <div class="field"><label>学科</label>
         <select class="input" id="f_sub">${subs.map(sb => `<option value="${sb.id}" ${sb.id === (subs[0] || {}).id ? 'selected' : ''}>${U.esc(sb.grade + sb.subject)} · ${U.money(sb.tuition)}/${sb.duration}分</option>`).join('')}</select></div>
-      <div class="frow">
-        <div class="field"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
-        <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
-      </div>
+      <div class="frow1"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
+      <div class="frow1"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
       <div class="frow">
         <div class="field"><label>时长（分钟）</label><input type="number" class="input" id="f_len" value="${subs[0] ? subs[0].duration : 60}" min="15" step="15"></div>
         <div class="field"><label>重复方式</label>
           <select class="input" id="f_rep">
-            <option value="none">不重复（仅这一次）</option>
-            <option value="week" ${fixed0.length ? 'selected' : ''}>每周（自选星期）</option>
-            <option value="biweek">每两周（自选星期）</option>
-            <option value="contig">连续 N 周</option>
+            <option value="none">不重复</option>
+            <option value="week" ${fixed0.length ? 'selected' : ''}>每周</option>
+            <option value="biweek">每两周</option>
+            <option value="contig">连续N周</option>
           </select></div>
       </div>
       <div class="field" id="wdWrap" style="display:${fixed0.length ? 'flex' : 'none'};flex-wrap:wrap;gap:8px 10px;align-items:center">
@@ -714,10 +712,8 @@ const Schedule = (() => {
       ${ov.length ? `<div class="tag alert" style="margin-bottom:11px">该时段与 ${ov.length} 节课重叠：${ov.map(x => {
         const y = DB.student(x.studentId) || {}; return U.esc((y.parentName || '?') + ' ' + x.start);
       }).join('、')}</div>` : ''}
-      <div class="frow">
-        <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${l.date}"></div>
-        <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${l.start}" step="900"></div>
-      </div>
+      <div class="frow1"><label>日期</label><input type="date" class="input" id="f_d" value="${l.date}"></div>
+      <div class="frow1"><label>开始时间</label><input type="time" class="input" id="f_t" value="${l.start}" step="900"></div>
       <div class="frow">
         <div class="field"><label>时长</label><input type="number" class="input" id="f_len" value="${l.duration}" min="15" step="15"></div>
         <div class="field"><label>课时费（家长端）</label><input type="number" class="input" id="f_fee" value="${l.tuition}"></div>

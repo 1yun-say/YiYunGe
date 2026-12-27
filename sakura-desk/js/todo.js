@@ -869,14 +869,23 @@ const Todo = (() => {
         }
         if (rowEl) return;                              // 点在日程行上：不当作「添加事项」
         if (e.target.closest('.split-sw') || e.target.classList.contains('day-quick')) return;
-        // 手机端：每天「添加事项…」输入框默认收起，点当天卡片（或日期头）空白处才展开并聚焦
+        // 手机端：每天「添加事项…」输入框默认收起，点当天卡片（或日期头）空白处展开并聚焦；
+        // 再点一下同一处收起（v2.18.7 用户要求「能再点回去隐藏」）。
         const grp = e.target.closest('.day-group');
         if (grp) {
           const inp = grp.querySelector('.day-quick');
           if (inp) {
-            quickOpenDay = inp.dataset.date || '';
-            grp.classList.add('quick-open');
-            setTimeout(() => { try { inp.focus(); } catch (_) {} }, 0);
+            if (grp.classList.contains('quick-open')) {
+              grp.classList.remove('quick-open');
+              if (quickOpenDay === (inp.dataset.date || '')) quickOpenDay = '';
+              try { inp.blur(); } catch (_) {}
+            } else {
+              // 一次只展开一天：先把其它天已展开的输入框收起
+              U.$$('.day-group.quick-open').forEach(g => g.classList.remove('quick-open'));
+              quickOpenDay = inp.dataset.date || '';
+              grp.classList.add('quick-open');
+              setTimeout(() => { try { inp.focus(); } catch (_) {} }, 0);
+            }
           }
         }
         return;

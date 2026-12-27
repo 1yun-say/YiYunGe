@@ -77,14 +77,14 @@ const More = (() => {
     }
     const connected = s.token && s.gistId;
     if (!connected) {
-      return `<div class="card only-mobile" style="background:linear-gradient(120deg,var(--card),var(--pink-50));border-color:var(--pink-200)">
+      return `<div class="card only-mobile sync-card" style="background:linear-gradient(120deg,var(--card),var(--pink-50));border-color:var(--pink-200)">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div><b style="font-size:14px">☁ 云同步</b></div>
           <button class="btn btn-primary btn-sm" data-go="settings">去连接</button>
         </div></div>`;
     }
     const last = s.lastSync ? U.fmtTime(s.lastSync) : '尚未同步';
-    return `<div class="card only-mobile" style="background:linear-gradient(120deg,var(--card),#eefaf1);border-color:#bfe6c9">
+    return `<div class="card only-mobile sync-card" style="background:linear-gradient(120deg,var(--card),#eefaf1);border-color:#bfe6c9">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
         <div><b style="font-size:14px">☁ 云同步</b>
           <div class="muted" style="font-size:12px">已连接 · 上次 ${last}</div></div>
@@ -366,6 +366,13 @@ const Changelog = (() => {
   /* 更新日志数据：每个版本 = {ver, date, items:[html...], divider?, held?}
      新增版本只需在 CHANGELOG 数组顶部 push 一个对象，无需再手写大段模板。 */
   const CHANGELOG = [
+    { ver: `v2.18.7`, date: `2026-12-27`, held: false, divider: false,
+      items: [`<b>排课弹窗彻底不挤了</b>：开始日期、开始时间不再并排硬塞在一行，各自独占一行（左边标签、右边输入框）；弹窗底层改为自适应收缩，字号调大或屏幕再窄也不会重叠出框；重复方式选项文字缩短为「不重复 / 每周 / 每两周 / 连续N周」。`,
+        `<b>云同步按钮字居中</b>：设置页与手机端云同步卡片里的立即上传 / 下载同步 / 设置 / 连接初始化 / 退出等按钮，改用固定行高居中，文字不再偏上。`,
+        `<b>提醒事项再点收起</b>：点开某天日期展开「添加事项…」后，再点一下同一天的日期头或卡片空白处就会收起（之前只能展开不能隐藏）。`,
+        `<b>查找统计去掉占位提示</b>：搜索框不再默认占一条空框，改成右上角放大镜，点一下才展开输入；标题统一剥掉开头的时间 / 日期前缀，优先显示文字，例如「17:00-19:00 数学白班」只显示「数学白班」。`,
+        `<b>月视图标题优先显示文字</b>：去掉格子里的小圆点并收紧内边距，让中文内容多露出几个字；年视图点某个月份格子直接进入该月月视图看整月完整收录。`,
+        `<b>应用图标刷新</b>：自定义图标改用带版本号 / 时间戳的图标地址，让浏览器书签与安装应用的图标来源能被识别为「新图标」；清单文件里的图标也带上版本号，便于浏览器重新读取。已放到桌面的旧快捷方式系统可能仍缓存旧图，说明见下条。`] },
     { ver: `v2.18.6`, date: `2026-12-27`, held: false, divider: false,
       items: [`<b>打开更快、不再白屏</b>：以前打开 App 要先等线上页面返回才算开始（网络慢就白屏几秒）。现在缓存里有页面就先顶上、网络超过 0.8 秒不再干等；同时加了极简启动占位（花瓣 logo +「正在打开…」），首屏渲染完立刻撤掉；樱花飘落改到首屏渲染完再铺、手机端花瓣减半。`,
         `<b>页面放得下就滑不动了</b>：手机端改成整页锁定，只有内容真的超出屏幕时页面内部才能上下滚——主页、日历、我的 显示完整后不会再被拖着上下晃。`,

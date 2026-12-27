@@ -84,7 +84,7 @@ const Settings = (() => {
         </div>
       </div>
 
-      <div class="card" style="grid-column:1/-1">
+      <div class="card sync-card" style="grid-column:1/-1">
         <div class="card-h"><h3>云同步</h3><span class="sub sync-status" id="syncStatus">未连接</span></div>
         <div class="field" style="max-width:440px">
           <label>同步服务商</label>

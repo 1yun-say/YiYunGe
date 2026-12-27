@@ -12,6 +12,7 @@ const Stats = (() => {
   let mode = 'week';
   let anchor = null;        // 当前查看周期的锚点日期
   let keyword = '';
+  let searchOpen = false;   // 搜索框默认收起，点右上角放大镜才展开（不再留一个空输入框占位）
 
   /* 一条待办所有「完成日」的日期数组。重复任务=completedDates；一次性=完成态取它原本的 date。 */
   function doneDates(t) {
@@ -123,11 +124,23 @@ const Stats = (() => {
     render();
   }
 
-  /* 标题一律原样显示（用户习惯把日期写在标题最前面，从开头显示才看得懂是哪件事），
-     放不下由 CSS 省略号截断；不再因为关键词命中位置而切掉开头。
-     注：v2.18.6 用户拍板「默认优先显示文字」。 */
+  /* 格子里显示用的标题：用户常把「17:00」「12.26」这种时间/日期写在最前面，
+     格子窄会只显示成 17:00… ，所以显示前先剥掉开头的时间/日期前缀，优先露出后面的文字
+     （如「17:00-19:00 数学白班」→「数学白班」）；剥完为空则原样显示。
+     完整原标题在点开格子的弹窗里看（openDay 用 it.title 原文）。 */
+  const TIME_PREFIX = /^\s*\d{1,2}\s*[:：]\s*\d{2}(?:\s*[-~—–至]\s*\d{1,2}\s*[:：]\s*\d{2})?\s*/;
+  const DATE_PREFIX = /^\s*(?:\d{4}\s*[-/.年.]\s*\d{1,2}\s*[-/.月.]\s*\d{1,2}\s*[日号]?|\d{1,2}\s*[./月.]\s*\d{1,2}\s*[日号]?|\d{1,2}\s*[日号])[\s，,、.。:：\-—~·]+/;
   function shownTitle(title) {
-    return String(title == null ? '' : title);
+    const raw = String(title == null ? '' : title).trim();
+    let t = raw;
+    for (let i = 0; i < 2; i++) {
+      const m = t.match(TIME_PREFIX) || t.match(DATE_PREFIX);
+      if (!m) break;
+      const rest = t.slice(m[0].length).replace(/^[\s，,、.。:：\-—~·]+/, '').trim();
+      if (!rest) break;
+      t = rest;
+    }
+    return t || raw;
   }
 
   /* 周视图：一天一行卡片（左边周几+日期，中间当天完成的事项，右边次数） */
@@ -151,7 +164,7 @@ const Stats = (() => {
   function cellHTML(c) {
     const done = c.count > 0;
     const cls = ['st-cell', done ? 'done' : '', (c.isToday || c.isCurrent) ? 'today' : '', c.out ? 'out' : ''].filter(Boolean).join(' ');
-    const max = mode === 'month' ? 2 : 3;
+    const max = 2;   // 月 / 年均最多 2 条（更长的点格子看全部；年格子再点进月视图）
     const listed = c.items.slice(0, max).map(it =>
       `<div class="st-item" title="${U.esc(it.title)}"><i></i><span>${U.esc(shownTitle(it.title))}${it.n > 1 ? ' ×' + it.n : ''}</span></div>`).join('');
     return `<div class="${cls}" data-day="${c.key}">
@@ -169,7 +182,7 @@ const Stats = (() => {
     U.modal({
       title: `${U.cnDate(d)} ${U.wdName(d)} · 完成 ${total} 次`, hideFoot: true,
       body: `<div class="st-day-list">${items.map(it =>
-        `<div class="st-day-row"><i></i><span>${U.esc(shownTitle(it.title))}</span>${it.n > 1 ? `<b>×${it.n}</b>` : ''}</div>`).join('')}</div>`
+        `<div class="st-day-row"><i></i><span>${U.esc(it.title)}</span>${it.n > 1 ? `<b>×${it.n}</b>` : ''}</div>`).join('')}</div>`
     });
   }
 
@@ -199,7 +212,10 @@ const Stats = (() => {
     root.innerHTML = `
     <div class="cal-wrap st-page">
       <div class="st-head">
-        <div class="st-tabs">${tabs}</div>
+        <div class="st-tabs-row">
+          <div class="st-tabs">${tabs}</div>
+          <button class="st-find${(searchOpen || keyword) ? ' on' : ''}" data-act="stFind" aria-label="搜索事项关键词" title="搜索事项关键词"><svg class="ico"><use href="#i-search"/></svg></button>
+        </div>
         <div class="st-nav">
           <button class="cal-navbtn" data-act="stPrev" aria-label="上一段">&#8249;</button>
           <div class="st-period">${U.esc(titleOf(mode, anchor))}</div>
@@ -207,8 +223,8 @@ const Stats = (() => {
           ${isCur ? '' : '<button class="cal-today" data-act="stToday">回到今天</button>'}
         </div>
       </div>
-      <div class="st-search">
-        <input class="input" id="stKw" placeholder="输入关键词（留空统计全部）" value="${U.esc(keyword)}">
+      <div class="st-search" style="${(searchOpen || keyword) ? '' : 'display:none'}">
+        <input class="input" id="stKw" placeholder="" aria-label="搜索事项关键词" value="${U.esc(keyword)}">
         <button class="btn btn-ghost btn-sm" id="stClear" data-act="stClear" style="${keyword ? '' : 'display:none'}">清空</button>
       </div>
       <div id="stResults">${resultsHTML()}</div>
@@ -219,15 +235,26 @@ const Stats = (() => {
     U.rebind(root, 'stats', e => {
       const a = e.target.closest('[data-act]');
       if (!a) {
-        // 点格子 / 周行：查看这一天完成的全部事项
+        // 点格子 / 周行：查看这一天完成的全部事项；年视图点月份 → 进该月的月视图看完整收录
         const cell = e.target.closest('[data-day]');
-        if (cell) openDay(cell.dataset.day);
+        if (!cell) return;
+        if (mode === 'year' && cell.classList.contains('st-cell')) {
+          mode = 'month'; anchor = cell.dataset.day + '-01'; render();
+          return;
+        }
+        openDay(cell.dataset.day);
         return;
       }
       const act = a.dataset.act;
       if (act === 'stPrev') shift(-1);
       else if (act === 'stNext') shift(1);
       else if (act === 'stToday') { anchor = U.today(); render(); }
+      else if (act === 'stFind') {
+        searchOpen = !searchOpen;
+        if (!searchOpen) keyword = '';
+        render();
+        if (searchOpen) { const el = U.$('#stKw'); if (el) { try { el.focus(); } catch (_) {} } }
+      }
       else if (act === 'stClear') {
         keyword = '';
         const el = U.$('#stKw'); if (el) el.value = '';
@@ -259,6 +286,6 @@ const Stats = (() => {
     render(root) { anchor = anchor || U.today(); render(); }
   };
 
-  return { open, render, countAll, doneDates, matchTodos, cellsOf };
+  return { open, render, countAll, doneDates, matchTodos, cellsOf, shownTitle };
 })();
 window.Stats = Stats;

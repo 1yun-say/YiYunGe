@@ -1669,3 +1669,44 @@ body.night .cal-month-cell.today{background:var(--card)}
   .st-tabs button{flex:none;padding:5px 18px}
   .st-nav{justify-content:flex-end}
 }
+
+/* ===================================================================
+   v2.18.7
+   ① 弹窗彻底不再被内容顶宽：.mask 的 grid 列用 minmax(0,1fr)，任何子元素都撑不宽它
+   ② 排课/编辑课时：日期、时间各自一行（左标签 + 右控件），窄屏/大字号都不会重叠出框
+   ③ 云同步卡片按钮：inline-block + line-height 精确垂直居中（不再依赖 flex 在 button 上的表现）
+   =================================================================== */
+.mask{grid-template-columns:minmax(0,1fr);justify-items:center}
+.modal{min-width:0}
+.frow1{display:flex;align-items:center;gap:10px;margin-bottom:9px;min-width:0}
+.frow1 label{flex:0 0 78px;font-size:12px;color:var(--ink-2);font-weight:600;line-height:1.3}
+.frow1 .input{flex:1 1 auto;min-width:0;width:100%;display:block;margin:0}
+
+@media (max-width:820px){
+  .frow1{gap:8px;margin-bottom:8px}
+  .frow1 label{flex:0 0 60px;font-size:11.5px}
+  .frow1 .input{min-height:40px;padding:7px 10px;font-size:13px}
+  /* 云同步卡片里的按钮（立即上传 / 下载同步 / 设置 / 连接初始化 / 退出）：字必须垂直居中 */
+  .sync-card .btn{display:inline-block;height:38px;line-height:36px;min-height:0;padding:0 14px;
+    text-align:center;vertical-align:middle;white-space:nowrap}
+  .sync-card .btn-sm{font-size:12.5px}
+}
+
+/* v2.18.7 补充：月 / 年的窄格子里去掉小圆点、收紧内边距，让标题多露出几个字 */
+.st-grid.month .st-item,.st-grid.year .st-item{padding:0 3px;gap:0}
+.st-grid.month .st-item i,.st-grid.year .st-item i{display:none}
+@media (max-width:560px){
+  .st-grid.month .st-item,.st-grid.year .st-item{padding:0 2px}
+}
+
+/* v2.18.7 补充：统计页搜索改为右上角放大镜展开（默认不留空输入框） */
+.st-tabs-row{display:flex;align-items:center;gap:8px;min-width:0}
+.st-tabs-row .st-tabs{flex:1;min-width:0}
+.st-find{flex:none;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#fff;
+  color:var(--ink-2);display:grid;place-items:center;padding:0;cursor:pointer}
+.st-find .ico{width:19px;height:19px}
+.st-find.on{color:var(--pink-600);border-color:var(--pink-300);background:var(--pink-50)}
+@media (min-width:821px){
+  .st-tabs-row{flex:none}
+  .st-tabs-row .st-tabs{flex:none;width:auto}
+}

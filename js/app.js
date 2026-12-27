@@ -41,7 +41,10 @@ const App = (() => {
       const logo = DB.data.settings.brandLogo;
       const ok = logo && typeof logo === 'string' && logo.startsWith('data:image/');
       const fav = document.querySelector('link[rel="icon"]');
-      if (fav) fav.href = ok ? logo : 'icon-192.png';
+      // 自定义图标：SW 已接管页面时用带时间戳的同源地址（由 SW 从品牌缓存返回，书签/标签页图标能跟着刷新）；
+      // SW 还没接管（首次打开）时退回 data URL，保证先看到新图标
+      const swOn = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+      if (fav) fav.href = ok ? (swOn ? ('icon-192.png?b=' + Date.now()) : logo) : 'icon-192.png';
       document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(x => x.remove());
       const at = document.createElement('link');
       at.rel = 'apple-touch-icon';
