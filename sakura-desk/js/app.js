@@ -26,7 +26,10 @@ const App = (() => {
         try { DB.save({ silent: true }); } catch (_) {}
       }
       const m = U.$('.brand-mark'); if (m) m.innerHTML = Brand.logoHTML();
-      Brand.syncIcons();
+      // 图标缓存/标签页图标的同步放到浏览器空闲时再做，不和首屏渲染抢主线程；同步过一次后下次会直接跳过
+      const run = () => { try { Brand.syncIcons(); } catch (_) {} };
+      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1200 });
+      else setTimeout(run, 30);
     },
     resize(src, size) {
       return new Promise((resolve, reject) => {
@@ -46,31 +49,44 @@ const App = (() => {
     },
     // 把当前图标同步给浏览器标签页 / 书签 / 桌面图标：图标路径保持 manifest 原样，
     // 由 Service Worker 从 Cache Storage 返回（带时间戳 query，让浏览器识别为「新图标」并刷新）
+    // 快速签名：用来判断图标是否变化（避免每次打开都重新缩放 3 张图 + 写 3 次缓存，拖慢启动）
+    logoKey(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i += 7) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return str.length.toString(36) + '-' + (h >>> 0).toString(36);
+    },
     async syncIcons() {
       const logo = Brand.currentLogo();
+      const sig = BRAND_REV + ':' + Brand.logoKey(logo);
       const fav = document.querySelector('link[rel="icon"]');
       const swOn = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-      // 先写好品牌图标缓存，再换 favicon 地址：避免刚换地址时 SW 还从旧缓存返回旧图标
       let cached = false;
       try {
         if ('caches' in window && window.isSecureContext) {
           const cache = await caches.open('yiyunge-brand-icons');
-          for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
-            const dataUrl = await Brand.resize(logo, size);
-            const blob = await (await fetch(dataUrl)).blob();
-            await cache.put(new URL(name, location.href).href, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+          let same = false;
+          try { same = localStorage.getItem('yiyunge_brand_sig') === sig; } catch (_) {}
+          if (same) {
+            // 签名没变：只要缓存里三张都在，就直接跳过缩放/写入（占启动大头的开销省掉）
+            try { cached = (await cache.keys()).length >= 3; } catch (_) { cached = false; }
           }
-          cached = true;
+          if (!cached) {
+            for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
+              const dataUrl = await Brand.resize(logo, size);
+              const blob = await (await fetch(dataUrl)).blob();
+              await cache.put(new URL(name, location.href).href, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+            }
+            cached = true;
+            try { localStorage.setItem('yiyunge_brand_sig', sig); } catch (_) {}
+          }
         }
       } catch (_) {}
-      // SW 已接管且缓存写好：用带时间戳的同源地址（浏览器识别为新图标，书签/标签页/桌面图标跟着刷新）；
-      // 否则退回 data URL，保证先看到新头像
-      if (fav) fav.href = (swOn && cached) ? ('icon-192.png?b=' + Date.now()) : logo;
-      document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(x => x.remove());
-      const at = document.createElement('link');
-      at.rel = 'apple-touch-icon';
-      at.href = cached ? ('apple-touch-icon.png?b=' + Date.now()) : logo;
-      document.head.appendChild(at);
+      const token = sig.replace(/[^a-z0-9-]/gi, '');
+      // 地址只在图标变化时改变（用签名而非每次 Date.now()），浏览器能命中缓存、不再每次重拉 favicon
+      if (fav) fav.href = (swOn && cached) ? ('icon-192.png?b=' + token) : logo;
+      let at = document.querySelector('link[rel="apple-touch-icon"]');
+      if (!at) { at = document.createElement('link'); at.rel = 'apple-touch-icon'; document.head.appendChild(at); }
+      at.href = cached ? ('apple-touch-icon.png?b=' + token) : logo;
     }
   };
   window.Brand = Brand;

@@ -1,10 +1,10 @@
-/* 逸云阁工作台 Service Worker — 页面 network-first、静态资源 cache-first，离线可用、重复打开秒开 */
-const CACHE_NAME = 'yiyunge-v2.18.9';
+/* 逸云阁工作台 Service Worker — 页面缓存优先+后台更新、静态资源 cache-first，离线可用、重复打开秒开 */
+const CACHE_NAME = 'yiyunge-v2.18.10';
 const BRAND_CACHE = 'yiyunge-brand-icons';
 /* VERSION 必须跟 index.html 里所有 ?v= 保持一致：
  * 此前硬编码成 2.13.1，导致 PRECACHE 缓存的是 ?v=2.13.1 这套 key，而页面请求 ?v=2.14.x，
  * 一是 PRECACHE 整套白缓存，二是离线首次打开资源全部 miss（会拿到 index.html 当 JS 用而白屏）。 */
-const VERSION = '2.18.9';
+const VERSION = '2.18.10';
 /* 预缓存应用骨架。注意：html2canvas.min.js / xlsx.full.min.js 不再预缓存——
  * 这两个大库改为「按需懒加载」（方法一），仅首次用到时由 fetch 处理缓存，避免冷启动白下载约 1MB。 */
 const PRECACHE = [
@@ -33,17 +33,35 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(PRECACHE);
+    // 预缓存里的 index 可能命中浏览器 HTTP 缓存里的旧页面，这里强制 no-store 再取一次覆盖
+    try {
+      const r = await fetch('./index.html', { cache: 'no-store' });
+      if (r && r.status === 200) {
+        await cache.put(new URL('./index.html', self.location).href, r.clone());
+        await cache.put(new URL('./', self.location).href, r);
+      }
+    } catch (_) {}
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.map(key => key !== CACHE_NAME && key !== BRAND_CACHE ? caches.delete(key) : null))
-    ).then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    const hadOld = keys.some(k => k !== CACHE_NAME && k !== BRAND_CACHE);
+    await Promise.all(keys.map(key => (key !== CACHE_NAME && key !== BRAND_CACHE) ? caches.delete(key) : null));
+    await self.clients.claim();
+    // 版本升级时（不是首次安装）：自动让已打开的旧页面刷新一次，立刻用上新版本（配合页面秒开缓存）
+    if (hadOld) {
+      try {
+        const cls = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        cls.forEach(c => { try { c.navigate(c.url); } catch (_) {} });
+      } catch (_) {}
+    }
+  })());
 });
 
 /* cache-first（应用骨架）：命中缓存立即返回（重复打开秒开），同时后台静默刷新缓存；
@@ -58,42 +76,37 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
   const cacheKey = req.url;
 
-  /* 页面 HTML 走 network-first：否则即使线上已发布新版本，刷新时也会优先拿到缓存里的旧
-   * index.html（它引用旧 ?v= 的脚本），用户会一直跑在旧代码上，表现为「修了却没生效」。
-   * 用 cache:'no-store' 绕过浏览器 HTTP 缓存（GitHub Pages 的 HTML 有缓存窗口），
-   * 保证每次刷新都拿到线上最新页面；断网时回退缓存的 index.html，离线仍可用。 */
   const isPage = req.mode === 'navigate' ||
     (req.headers.get('accept') || '').includes('text/html') ||
     /\/(index\.html)?$/.test(url.pathname);
   if (isPage) {
-    /* v2.18.6：页面 HTML 仍是「优先网络拿最新版」，但网络慢时不再干等——
-       以前打开 App 会白屏几秒，就是因为这一句在没有超时的情况下等线上 HTML 返回。
-       现在让「网络」和「本地缓存」赛跑：缓存命中后最多再等 800ms，超时就先用缓存页面顶上，
-       网络结果回来后照样写入缓存（下次打开即最新）；网络出错则立刻回退缓存。 */
-    e.respondWith(new Promise(resolve => {
-      let settled = false;
-      const done = resp => { if (!settled && resp) { settled = true; resolve(resp); } };
-      const cacheP = caches.match(cacheKey)
-        .then(h => h || caches.match('./index.html'))
-        .then(h => h || caches.match('./'))
-        .catch(() => null);
-      const netP = fetch(req, { cache: 'no-store' }).then(res => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, clone)).catch(() => {});
-        }
-        return res;
-      });
-      const timer = setTimeout(() => { cacheP.then(done).catch(() => {}); }, 800);
-      netP.then(res => {
-        clearTimeout(timer);
-        if (res && res.status === 200) { done(res); return; }
-        cacheP.then(h => done(h || res)).catch(() => done(res));
-      }).catch(() => {
-        clearTimeout(timer);
-        cacheP.then(h => done(h)).catch(() => done(Response.error()));
-      });
-    }));
+    /* v2.18.10：页面 HTML 改为「缓存优先 + 后台更新」（stale-while-revalidate）。
+       以前是网络优先、缓存最多等 800ms——在 GitHub Pages 慢的时候每次打开都要白等这 0.8 秒。
+       现在缓存命中立即返回（秒开），同时后台 no-store 拉最新 HTML 写入缓存；下次打开即最新。
+       新版本部署时：新 SW 安装阶段会用 no-store 刷新预缓存的 index，activate 时若发现旧版本缓存
+       会让已打开的页面自动刷新一次，所以不用手动刷新也能立刻看到新版。 */
+    const netP = fetch(req, { cache: 'no-store' }).then(res => {
+      if (res && res.status === 200 && res.type === 'basic') {
+        const cloneA = res.clone(), cloneB = res.clone(), cloneC = res.clone();
+        caches.open(CACHE_NAME).then(cache => {
+          cache.put(cacheKey, cloneA).catch(() => {});
+          try {
+            cache.put(new URL('./index.html', self.location).href, cloneB).catch(() => {});
+            cache.put(new URL('./', self.location).href, cloneC).catch(() => {});
+          } catch (_) {}
+        }).catch(() => {});
+      }
+      return res;
+    });
+    e.waitUntil(netP.then(() => {}).catch(() => {}));
+    e.respondWith((async () => {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        const hit = (await cache.match(cacheKey)) || (await cache.match('./index.html')) || (await cache.match('./'));
+        if (hit) return hit;                 // 秒开：直接用缓存页面，网络在后台更新
+      } catch (_) {}
+      try { return await netP; } catch (_) { return Response.error(); }
+    })());
     return;
   }
 
@@ -107,14 +120,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(brandHit.then(bh => {
     if (bh) return bh;
     return caches.match(cacheKey).then(hit => {
-      if (hit) {
-        fetch(req).then(res => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, res.clone()));
-          }
-        }).catch(() => {});
-        return hit;
-      }
+      if (hit) return hit;   // 带 ?v= 的静态资源按版本不可变：命中即返回，不再每次打开都后台重拉 17 个文件
       return fetch(req).then(res => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
