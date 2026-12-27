@@ -77,20 +77,20 @@ const More = (() => {
     }
     const connected = s.token && s.gistId;
     if (!connected) {
-      return `<div class="card only-mobile sync-card" style="background:linear-gradient(120deg,var(--card),var(--pink-50));border-color:var(--pink-200)">
-        <div class="m-sync-row">
-          <b class="m-sync-title">☁ 云同步</b>
+      return `<div class="card sync-card" style="margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(120deg,var(--card),var(--pink-50));border-color:var(--pink-200)">
+        <h3 style="font-size:15px;margin:0;white-space:nowrap">☁ 云同步</h3>
+        <div class="m-sync-btns">
           <button class="btn btn-primary btn-sm" data-go="settings">去连接</button>
-        </div></div>`;
+        </div>
+      </div>`;
     }
-    return `<div class="card only-mobile sync-card" style="background:linear-gradient(120deg,var(--card),#eefaf1);border-color:#bfe6c9">
-      <div class="m-sync-row">
-        <b class="m-sync-title">☁ 云同步</b>
+    return `<div class="card sync-card" style="margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(120deg,var(--card),#eefaf1);border-color:#bfe6c9">
+      <h3 style="font-size:15px;margin:0;white-space:nowrap">☁ 云同步</h3>
+      <div class="m-sync-btns">
         <button class="btn btn-primary btn-sm" data-act="m-push">立即上传</button>
         <button class="btn btn-ghost btn-sm" data-act="m-pull">下载同步</button>
         <button class="btn btn-ghost btn-sm" data-go="settings">设置</button>
       </div>
-      <div id="mSyncState" class="muted" style="font-size:12px;margin-top:8px;min-height:16px;text-align:center"></div>
     </div>`;
   }
 
@@ -362,6 +362,10 @@ const Changelog = (() => {
   /* 更新日志数据：每个版本 = {ver, date, items:[html...], divider?, held?}
      新增版本只需在 CHANGELOG 数组顶部 push 一个对象，无需再手写大段模板。 */
   const CHANGELOG = [
+    { ver: `v2.18.9`, date: `2026-12-27`, held: false, divider: false,
+      items: [`<b>我的页云同步卡改成「导入数据」同款</b>：左边「☁ 云同步」标题、右边一排按钮，上下居中、字号与导入数据一致；去掉了多余的状态占位，不会再出现上面贴很近、下面空一大块。`,
+        `<b>查找统计列表统一单行</b>：周 / 月 / 年每一行固定一行高，事项太多就自动省略、不换行，点某一行再看当天全部。`,
+        `<b>数据管理四项统计并排一行</b>：学员 / 课程 / 提醒事项 / 日程 改成四个紧凑小卡并排，不再每个占一整行。`] },
     { ver: `v2.18.8`, date: `2026-12-27`, held: false, divider: false,
       items: [`<b>「在读」学员也按时间排序</b>：与「全部」一致，按签约日期从新到旧（同一天按新建时间），不再靠手动拖拽顺序。`,
         `<b>日历 / 提醒事项 / 我的 取消右下角加号</b>：这三个页面右下角不再有悬浮的「+」按钮，避免挡住内容；其它页面保持原样。`,

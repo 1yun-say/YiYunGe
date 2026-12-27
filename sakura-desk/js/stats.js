@@ -182,11 +182,11 @@ const Stats = (() => {
       if (!count) continue;
       const doneDays = dates.filter(d => countOn(todos, [d]) > 0).length;
       const items = itemsOf(todos, dates);
-      const max = 3;
+      const max = 2;
       const chips = items.slice(0, max).map(it =>
         `<span class="st-chip"><span>${U.esc(shownTitle(it.title))}</span>${it.n > 1 ? `<b>×${it.n}</b>` : ''}</span>`).join('')
         + (items.length > max ? `<span class="st-chip">+${items.length - max}</span>` : '');
-      const cls = ['st-week-row', 'done', mk === U.today().slice(0, 7) ? 'today' : ''].filter(Boolean).join(' ');
+      const cls = ['st-week-row st-year-row', 'done', mk === U.today().slice(0, 7) ? 'today' : ''].filter(Boolean).join(' ');
       rows.push(`<div class="${cls}" data-month="${mk}">
         <div class="st-wr-date"><b>${mm}月</b><span>${doneDays}天</span></div>
         <div class="st-wr-items">${chips}</div>

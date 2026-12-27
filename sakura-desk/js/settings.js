@@ -56,7 +56,7 @@ const Settings = (() => {
         <input type="file" id="fileIn" accept="application/json" style="display:none">
 
         <div class="divider"></div>
-        <div class="grid g4" style="gap:10px">
+        <div class="grid g4 dm-stats">
           <div class="stat"><div class="lab">学员</div><div class="val">${d.students.length}</div></div>
           <div class="stat"><div class="lab">课程</div><div class="val">${d.lessons.length}</div></div>
           <div class="stat"><div class="lab">提醒事项</div><div class="val">${d.todos.length}</div></div>
