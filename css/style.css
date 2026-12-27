@@ -1710,3 +1710,12 @@ body.night .cal-month-cell.today{background:var(--card)}
   .st-tabs-row{flex:none}
   .st-tabs-row .st-tabs{flex:none;width:auto}
 }
+
+/* v2.18.8：日历 / 提醒事项 / 我的 页面不显示右下角悬浮加号 */
+body.no-fab .fab{display:none!important}
+.m-sync-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.m-sync-row .m-sync-title{font-size:14px;white-space:nowrap}
+
+/* v2.18.8：统计页月 / 年改逐行列表后的空状态 */
+.st-empty{text-align:center;font-size:13px;color:var(--ink-3);padding:22px 0;
+  background:var(--pink-50);border:1px solid var(--line);border-radius:12px}

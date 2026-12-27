@@ -2,20 +2,29 @@
 const App = (() => {
   let route = 'dashboard';
 
-  /* 逸云阁图标：默认花瓣 SVG，用户可在「数据管理」上传自定义图片 */
+  /* 逸云阁图标：内置默认头像（用户指定图片），仍可在「数据管理」上传自定义图片 */
+  const BRAND_REV = '2026-12-27-avatar';
   const Brand = {
+    REV: BRAND_REV,
+    /* 当前生效图标：本版之后上传的自定义图标优先，否则用内置默认头像。
+       旧版上传的图标没有当前 brandRev 标记，不再沿用（本版按要求直接换成新头像）。 */
+    currentLogo() {
+      const s = DB.data.settings || {};
+      const logo = s.brandLogo;
+      if (s.brandRev === BRAND_REV && logo && typeof logo === 'string' && logo.startsWith('data:image/')) return logo;
+      return DEFAULT_BRAND_AVATAR;
+    },
     logoHTML() {
-      const logo = DB.data.settings.brandLogo;
-      // 仅信任本工作台生成的 data:image/ 图标；恶意备份写入的任意 URL/script 一律忽略，防止存储型 XSS
-      if (logo && typeof logo === 'string' && logo.startsWith('data:image/')) {
-        return `<img src="${U.esc(logo)}" alt="逸云阁" style="width:100%;height:100%;border-radius:10px;object-fit:cover;display:block">`;
-      }
-      return `<svg viewBox="0 0 40 40"><g fill="currentColor">
-        <ellipse cx="20" cy="9" rx="5" ry="7.5"/><ellipse cx="30.4" cy="16.6" rx="5" ry="7.5" transform="rotate(72 30.4 16.6)"/>
-        <ellipse cx="26.5" cy="28.8" rx="5" ry="7.5" transform="rotate(144 26.5 28.8)"/><ellipse cx="13.5" cy="28.8" rx="5" ry="7.5" transform="rotate(216 13.5 28.8)"/>
-        <ellipse cx="9.6" cy="16.6" rx="5" ry="7.5" transform="rotate(288 9.6 16.6)"/><circle cx="20" cy="20" r="3.4" fill="#fff7fa"/></g></svg>`;
+      return `<img src="${U.esc(Brand.currentLogo())}" alt="逸云阁" style="width:100%;height:100%;border-radius:10px;object-fit:cover;display:block">`;
     },
     apply() {
+      // 迁移：旧图标没带本版 brandRev → 一次性清掉旧图，换成本版默认头像；之后用户再上传仍可自定义
+      const st = DB.data.settings || (DB.data.settings = {});
+      if (st.brandRev !== BRAND_REV) {
+        st.brandRev = BRAND_REV;
+        st.brandLogo = '';
+        try { DB.save({ silent: true }); } catch (_) {}
+      }
       const m = U.$('.brand-mark'); if (m) m.innerHTML = Brand.logoHTML();
       Brand.syncIcons();
     },
@@ -35,31 +44,33 @@ const App = (() => {
         img.src = src;
       });
     },
-    // 把自上传的图标同步给浏览器标签页 / 桌面图标：图标文件路径保持 manifest 原样，
-    // 由 Service Worker 从 Cache Storage 返回自定义图标，兼容桌面快捷方式与主屏幕图标。
+    // 把当前图标同步给浏览器标签页 / 书签 / 桌面图标：图标路径保持 manifest 原样，
+    // 由 Service Worker 从 Cache Storage 返回（带时间戳 query，让浏览器识别为「新图标」并刷新）
     async syncIcons() {
-      const logo = DB.data.settings.brandLogo;
-      const ok = logo && typeof logo === 'string' && logo.startsWith('data:image/');
+      const logo = Brand.currentLogo();
       const fav = document.querySelector('link[rel="icon"]');
-      // 自定义图标：SW 已接管页面时用带时间戳的同源地址（由 SW 从品牌缓存返回，书签/标签页图标能跟着刷新）；
-      // SW 还没接管（首次打开）时退回 data URL，保证先看到新图标
       const swOn = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-      if (fav) fav.href = ok ? (swOn ? ('icon-192.png?b=' + Date.now()) : logo) : 'icon-192.png';
+      // 先写好品牌图标缓存，再换 favicon 地址：避免刚换地址时 SW 还从旧缓存返回旧图标
+      let cached = false;
+      try {
+        if ('caches' in window && window.isSecureContext) {
+          const cache = await caches.open('yiyunge-brand-icons');
+          for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
+            const dataUrl = await Brand.resize(logo, size);
+            const blob = await (await fetch(dataUrl)).blob();
+            await cache.put(new URL(name, location.href).href, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+          }
+          cached = true;
+        }
+      } catch (_) {}
+      // SW 已接管且缓存写好：用带时间戳的同源地址（浏览器识别为新图标，书签/标签页/桌面图标跟着刷新）；
+      // 否则退回 data URL，保证先看到新头像
+      if (fav) fav.href = (swOn && cached) ? ('icon-192.png?b=' + Date.now()) : logo;
       document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(x => x.remove());
       const at = document.createElement('link');
       at.rel = 'apple-touch-icon';
-      at.href = ok ? ('apple-touch-icon.png?b=' + Date.now()) : 'apple-touch-icon.png';
+      at.href = cached ? ('apple-touch-icon.png?b=' + Date.now()) : logo;
       document.head.appendChild(at);
-      try {
-        if (!('caches' in window) || !window.isSecureContext) return;
-        if (!ok) { await caches.delete('yiyunge-brand-icons'); return; }
-        const cache = await caches.open('yiyunge-brand-icons');
-        for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
-          const dataUrl = await Brand.resize(logo, size);
-          const blob = await (await fetch(dataUrl)).blob();
-          await cache.put(new URL(name, location.href).href, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
-        }
-      } catch (_) {}
     }
   };
   window.Brand = Brand;
@@ -73,6 +84,8 @@ const App = (() => {
     U.$$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.route === r));
     U.$$('.bn-item').forEach(n => n.classList.toggle('active', n.dataset.route === r));
     U.$('#pageTitle').textContent = Views[r].title;
+    // v2.18.8：日历 / 提醒事项 / 我的 三个页面取消右下角悬浮加号
+    document.body.classList.toggle('no-fab', r === 'calendar' || r === 'todo' || r === 'more');
     const v = U.$('#view'); v.innerHTML = ''; v.scrollTop = 0;
     U.unbindNode(v);   // 清掉上一个视图遗留的委托监听器，避免点击串台
     // 进入任何页面前统一清理「已删除 / 已跳过某天」的模板实例：

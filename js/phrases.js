@@ -29,15 +29,7 @@ const Phrases = (() => {
     ${list.length ? `<div class="phrase-grid">${list.map(cardHTML).join('')}</div>` : `
       <div class="card"><div class="empty">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><use href="#i-chat"/></svg>
-        <p>没有匹配的话术</p></div></div>`}
-
-    <div class="card" style="margin-top:16px">
-      <div class="card-h"><h3>使用建议</h3></div>
-      <p class="muted" style="font-size:12.5px;line-height:1.9">
-        话术里用【方括号】标出需要替换的变量（如【具体知识点】），复制后先改再发，避免明显的模板腔。<br>
-        对家长强调「结果与责任心」，对老师强调「稳定派单与配合要求」——两套口径分开存，避免发错对象。<br>
-        点击卡片右下角复制按钮，系统会记录使用次数，常用的会自动排到前面。</p>
-    </div>`;
+        <p>没有匹配的话术</p></div></div>`}`;
 
     const kwIn = U.$('#phKw', root);
     let composing = false;

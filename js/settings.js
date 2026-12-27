@@ -14,11 +14,8 @@ function syncErrHint(err) {
 
 const Settings = (() => {
   function brandLogoHTML(src) {
-    if (src) return `<img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block" alt="逸云阁">`;
-    return `<svg viewBox="0 0 40 40" style="width:38px;height:38px"><g fill="#f9709d">
-      <ellipse cx="20" cy="9" rx="5" ry="7.5"/><ellipse cx="30.4" cy="16.6" rx="5" ry="7.5" transform="rotate(72 30.4 16.6)"/>
-      <ellipse cx="26.5" cy="28.8" rx="5" ry="7.5" transform="rotate(144 26.5 28.8)"/><ellipse cx="13.5" cy="28.8" rx="5" ry="7.5" transform="rotate(216 13.5 28.8)"/>
-      <ellipse cx="9.6" cy="16.6" rx="5" ry="7.5" transform="rotate(288 9.6 16.6)"/><circle cx="20" cy="20" r="3.4" fill="#fff7fa"/></g></svg>`;
+    const img = src || (window.Brand && Brand.currentLogo ? Brand.currentLogo() : DEFAULT_BRAND_AVATAR);
+    return `<img src="${U.esc(img)}" style="width:100%;height:100%;object-fit:cover;display:block" alt="逸云阁">`;
   }
 
   function render() {
@@ -304,6 +301,7 @@ const Settings = (() => {
           ctx2.drawImage(img, (s - w) / 2, (s - h) / 2, w, h);
           try {
             DB.data.settings.brandLogo = c.toDataURL('image/png');
+            if (window.Brand) DB.data.settings.brandRev = Brand.REV;
             DB.save();
             if (window.Brand) Brand.apply();
             U.toast('图标已更换', 'ok');

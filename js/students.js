@@ -60,8 +60,8 @@ const Students = (() => {
     const pub = App.isPublic();
     ensureOrder();
     let list = DB.data.students.slice().sort((a, b) => {
-      // 「全部」：按档案编号＝签约日期口径，越新的越靠前（v2.18.6 用户拍板）
-      if (tab === 'all') {
+      // 「全部」与「在读」：都按签约日期新→旧（同日期按新建时间），v2.18.8 起在读也固定时间顺序
+      if (tab === 'all' || tab === 'active') {
         return (b.signDate || '').localeCompare(a.signDate || '') || (b.createdAt || 0) - (a.createdAt || 0);
       }
       const r = (a.order || 0) - (b.order || 0);
@@ -118,18 +118,6 @@ const Students = (() => {
     }
     root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
     U.rebind(root, 'students', onClick);
-
-    /* 桌面端：未筛选时可拖拽卡片排序（包 try，避免异常影响其他绑定）。
-       「全部」已固定按签约日期新→旧排序，不再吃 order，所以拖拽排序放在「在读」里。 */
-    if (!U.isMobile() && tab === 'active' && !kw) {
-      try {
-        U.draggableSortable(root.querySelector('#stuGrid'), '.stu-card', newOrder => {
-          const byId = {}; DB.data.students.forEach(s => byId[s.id] = s);
-          newOrder.forEach((id, i) => { if (byId[id]) byId[id].order = i; });
-          DB.save(); DB.touch('student');
-        });
-      } catch (e) { console.warn('学员拖拽排序初始化失败', e); }
-    }
   }
 
   function cardHTML(s) {

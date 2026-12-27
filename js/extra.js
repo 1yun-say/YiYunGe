@@ -78,23 +78,19 @@ const More = (() => {
     const connected = s.token && s.gistId;
     if (!connected) {
       return `<div class="card only-mobile sync-card" style="background:linear-gradient(120deg,var(--card),var(--pink-50));border-color:var(--pink-200)">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div><b style="font-size:14px">☁ 云同步</b></div>
+        <div class="m-sync-row">
+          <b class="m-sync-title">☁ 云同步</b>
           <button class="btn btn-primary btn-sm" data-go="settings">去连接</button>
         </div></div>`;
     }
-    const last = s.lastSync ? U.fmtTime(s.lastSync) : '尚未同步';
     return `<div class="card only-mobile sync-card" style="background:linear-gradient(120deg,var(--card),#eefaf1);border-color:#bfe6c9">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-        <div><b style="font-size:14px">☁ 云同步</b>
-          <div class="muted" style="font-size:12px">已连接 · 上次 ${last}</div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm" data-act="m-push">立即上传</button>
-          <button class="btn btn-ghost btn-sm" data-act="m-pull">下载同步</button>
-          <button class="btn btn-ghost btn-sm" data-go="settings">设置</button>
-        </div>
+      <div class="m-sync-row">
+        <b class="m-sync-title">☁ 云同步</b>
+        <button class="btn btn-primary btn-sm" data-act="m-push">立即上传</button>
+        <button class="btn btn-ghost btn-sm" data-act="m-pull">下载同步</button>
+        <button class="btn btn-ghost btn-sm" data-go="settings">设置</button>
       </div>
-      <div id="mSyncState" class="muted" style="font-size:12px;margin-top:8px;min-height:16px"></div>
+      <div id="mSyncState" class="muted" style="font-size:12px;margin-top:8px;min-height:16px;text-align:center"></div>
     </div>`;
   }
 
@@ -366,6 +362,13 @@ const Changelog = (() => {
   /* 更新日志数据：每个版本 = {ver, date, items:[html...], divider?, held?}
      新增版本只需在 CHANGELOG 数组顶部 push 一个对象，无需再手写大段模板。 */
   const CHANGELOG = [
+    { ver: `v2.18.8`, date: `2026-12-27`, held: false, divider: false,
+      items: [`<b>「在读」学员也按时间排序</b>：与「全部」一致，按签约日期从新到旧（同一天按新建时间），不再靠手动拖拽顺序。`,
+        `<b>日历 / 提醒事项 / 我的 取消右下角加号</b>：这三个页面右下角不再有悬浮的「+」按钮，避免挡住内容；其它页面保持原样。`,
+        `<b>「我的」页云同步一行居中</b>：把「云同步」标题和「立即上传 / 下载同步 / 设置」按钮放在同一行并整体居中，不再左右分开。`,
+        `<b>常用话术去掉「使用建议」</b>：页面底部那块说明卡片整块删除。`,
+        `<b>查找统计：月 / 年改成一行一行列表</b>：不再画小格子；月视图只列出有完成事项的那几天，年视图只列出有完成事项的月份（点某个月那一行进入该月列表），看得更清楚。`,
+        `<b>应用头像直接换成你指定的图片</b>：内置默认头像已换成新图，并一次性替换掉旧版上传的旧图标（之后仍可自己上传）；不用删除桌面书签 / 快捷方式，打开新版后图标来源会自动刷新。`] },
     { ver: `v2.18.7`, date: `2026-12-27`, held: false, divider: false,
       items: [`<b>排课弹窗彻底不挤了</b>：开始日期、开始时间不再并排硬塞在一行，各自独占一行（左边标签、右边输入框）；弹窗底层改为自适应收缩，字号调大或屏幕再窄也不会重叠出框；重复方式选项文字缩短为「不重复 / 每周 / 每两周 / 连续N周」。`,
         `<b>云同步按钮字居中</b>：设置页与手机端云同步卡片里的立即上传 / 下载同步 / 设置 / 连接初始化 / 退出等按钮，改用固定行高居中，文字不再偏上。`,

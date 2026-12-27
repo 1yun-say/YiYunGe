@@ -160,6 +160,43 @@ const Stats = (() => {
     </div>`;
   }
 
+  /* 月视图（v2.18.8）：不再画小格子，只把「有完成事项」的日期一行一行列出来（同周视图行样式） */
+  function monthListHTML(todos) {
+    const first = U.monthFirst(anchor), last = U.monthLast(first);
+    const days = [];
+    for (let d = first; d <= last; d = U.addDays(d, 1)) {
+      if (countOn(todos, [d]) > 0) days.push(d);
+    }
+    if (!days.length) return '<div class="st-empty">本月没有完成事项</div>';
+    return `<div class="st-week-list">${days.map(d => weekRowHTML(d, todos)).join('')}</div>`;
+  }
+
+  /* 年视图（v2.18.8）：同样一行一个月，只列有完成事项的月份；点一行进入该月的月视图列表 */
+  function yearListHTML(todos) {
+    const year = anchor.slice(0, 4);
+    const rows = [];
+    for (let mm = 1; mm <= 12; mm++) {
+      const mk = year + '-' + U.pad(mm), from = mk + '-01', to = U.monthLast(from);
+      const dates = []; for (let d = from; d <= to; d = U.addDays(d, 1)) dates.push(d);
+      const count = countOn(todos, dates);
+      if (!count) continue;
+      const doneDays = dates.filter(d => countOn(todos, [d]) > 0).length;
+      const items = itemsOf(todos, dates);
+      const max = 3;
+      const chips = items.slice(0, max).map(it =>
+        `<span class="st-chip"><span>${U.esc(shownTitle(it.title))}</span>${it.n > 1 ? `<b>×${it.n}</b>` : ''}</span>`).join('')
+        + (items.length > max ? `<span class="st-chip">+${items.length - max}</span>` : '');
+      const cls = ['st-week-row', 'done', mk === U.today().slice(0, 7) ? 'today' : ''].filter(Boolean).join(' ');
+      rows.push(`<div class="${cls}" data-month="${mk}">
+        <div class="st-wr-date"><b>${mm}月</b><span>${doneDays}天</span></div>
+        <div class="st-wr-items">${chips}</div>
+        <div class="st-wr-n"><b>${count}</b>次</div>
+      </div>`);
+    }
+    if (!rows.length) return '<div class="st-empty">今年没有完成事项</div>';
+    return `<div class="st-week-list">${rows.join('')}</div>`;
+  }
+
   /* 月 / 年格子：等高、固定条数（月 2 条、年 3 条），多余的收进点开的弹窗里，不再写「还有 N 条」 */
   function cellHTML(c) {
     const done = c.count > 0;
@@ -194,7 +231,8 @@ const Stats = (() => {
     if (mode === 'week') {
       return head + `<div class="st-week-list">${U.weekDays(anchor).map(d => weekRowHTML(d, todos)).join('')}</div>`;
     }
-    return head + `<div class="st-grid ${mode}">${cellsOf(mode, anchor, todos).map(cellHTML).join('')}</div>`;
+    if (mode === 'month') return head + monthListHTML(todos);
+    return head + yearListHTML(todos);
   }
   function paintResults() {
     const box = U.$('#stResults'); if (!box) return;
@@ -235,14 +273,12 @@ const Stats = (() => {
     U.rebind(root, 'stats', e => {
       const a = e.target.closest('[data-act]');
       if (!a) {
-        // 点格子 / 周行：查看这一天完成的全部事项；年视图点月份 → 进该月的月视图看完整收录
+        // 年视图：点某个月那一行 → 进该月的月视图列表
+        const mrow = e.target.closest('[data-month]');
+        if (mrow) { mode = 'month'; anchor = mrow.dataset.month + '-01'; render(); return; }
+        // 周 / 月视图：点某一天那一行 → 弹窗看这一天完成的全部事项
         const cell = e.target.closest('[data-day]');
-        if (!cell) return;
-        if (mode === 'year' && cell.classList.contains('st-cell')) {
-          mode = 'month'; anchor = cell.dataset.day + '-01'; render();
-          return;
-        }
-        openDay(cell.dataset.day);
+        if (cell) openDay(cell.dataset.day);
         return;
       }
       const act = a.dataset.act;
