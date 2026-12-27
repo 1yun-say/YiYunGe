@@ -123,39 +123,65 @@ const Stats = (() => {
     render();
   }
 
-  /* 格子窄，标题从开头截断会把关键词藏在后面（如「24:00前睡觉」只看到 24:0…）。
-     有关键词时优先显示关键词及其后几个字，保证看到的是自己搜的那个词。 */
+  /* 标题一律原样显示（用户习惯把日期写在标题最前面，从开头显示才看得懂是哪件事），
+     放不下由 CSS 省略号截断；不再因为关键词命中位置而切掉开头。
+     注：v2.18.6 用户拍板「默认优先显示文字」。 */
   function shownTitle(title) {
-    const t = String(title || '');
-    const k = String(keyword || '').trim();
-    if (!k) return t;
-    const i = t.toLowerCase().indexOf(k.toLowerCase());
-    if (i < 0) return t;
-    const hit = t.slice(i, i + k.length);
-    const tail = t.slice(i + k.length, i + k.length + 6);
-    return (i > 0 ? '…' : '') + hit + tail;
+    return String(title == null ? '' : title);
   }
+
+  /* 周视图：一天一行卡片（左边周几+日期，中间当天完成的事项，右边次数） */
+  function weekRowHTML(d, todos) {
+    const items = itemsOf(todos, [d]);
+    const count = countOn(todos, [d]);
+    const isToday = d === U.today();
+    const cls = ['st-week-row', count > 0 ? 'done' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
+    const max = 3;
+    const chips = items.slice(0, max).map(it =>
+      `<span class="st-chip"><span>${U.esc(shownTitle(it.title))}</span>${it.n > 1 ? `<b>×${it.n}</b>` : ''}</span>`).join('')
+      + (items.length > max ? `<span class="st-chip">+${items.length - max}</span>` : '');
+    return `<div class="${cls}" data-day="${d}">
+      <div class="st-wr-date"><b>${U.wdName(d)}</b><span>${d.slice(5).replace('-', '/')}</span></div>
+      <div class="st-wr-items">${chips || '<span class="st-wr-none">没有完成</span>'}</div>
+      <div class="st-wr-n"><b>${count}</b>次</div>
+    </div>`;
+  }
+
+  /* 月 / 年格子：等高、固定条数（月 2 条、年 3 条），多余的收进点开的弹窗里，不再写「还有 N 条」 */
   function cellHTML(c) {
     const done = c.count > 0;
     const cls = ['st-cell', done ? 'done' : '', (c.isToday || c.isCurrent) ? 'today' : '', c.out ? 'out' : ''].filter(Boolean).join(' ');
-    const max = mode === 'month' ? 2 : mode === 'year' ? 3 : 4;
+    const max = mode === 'month' ? 2 : 3;
     const listed = c.items.slice(0, max).map(it =>
       `<div class="st-item" title="${U.esc(it.title)}"><i></i><span>${U.esc(shownTitle(it.title))}${it.n > 1 ? ' ×' + it.n : ''}</span></div>`).join('');
-    const more = c.items.length > max ? `<div class="st-more">还有 ${c.items.length - max} 条</div>` : '';
     return `<div class="${cls}" data-day="${c.key}">
       <div class="st-cell-n">${c.sub ? `<span class="st-cell-wd">${U.esc(c.sub)}</span>` : ''}${c.label}${done ? `<span class="st-cell-badge">${c.count}</span>` : ''}</div>
-      <div class="st-items">${listed}${more}</div>
+      <div class="st-items">${listed}</div>
     </div>`;
+  }
+
+  /* 点格子 / 周行 → 看这一天完成的全部事项（格子只放得下前几条） */
+  function openDay(d) {
+    const todos = matchTodos(keyword);
+    const items = itemsOf(todos, [d]);
+    if (!items.length) return;
+    const total = countOn(todos, [d]);
+    U.modal({
+      title: `${U.cnDate(d)} ${U.wdName(d)} · 完成 ${total} 次`, hideFoot: true,
+      body: `<div class="st-day-list">${items.map(it =>
+        `<div class="st-day-row"><i></i><span>${U.esc(shownTitle(it.title))}</span>${it.n > 1 ? `<b>×${it.n}</b>` : ''}</div>`).join('')}</div>`
+    });
   }
 
   /* 只重画结果区，绝不重建搜索框——否则输入法合成结束时会把刚打的字再插一遍（h 变 hh） */
   function resultsHTML() {
     const todos = matchTodos(keyword);
-    const cells = cellsOf(mode, anchor, todos);
     const total = countOn(todos, spanOf(mode, anchor).all);
-    return `<div class="st-summary">本${MODE[mode]}完成 <b>${total}</b> 次</div>`
-      + (mode === 'week' ? `<div class="st-grid-head">${U.weekDays(anchor).map(d => `<div class="st-wd">${U.wdName(d)}</div>`).join('')}</div>` : '')
-      + `<div class="st-grid ${mode}">${cells.map(cellHTML).join('')}</div>`;
+    const head = `<div class="st-summary">本${MODE[mode]}完成 <b>${total}</b> 次</div>`;
+    if (mode === 'week') {
+      return head + `<div class="st-week-list">${U.weekDays(anchor).map(d => weekRowHTML(d, todos)).join('')}</div>`;
+    }
+    return head + `<div class="st-grid ${mode}">${cellsOf(mode, anchor, todos).map(cellHTML).join('')}</div>`;
   }
   function paintResults() {
     const box = U.$('#stResults'); if (!box) return;
@@ -168,21 +194,21 @@ const Stats = (() => {
     if (!root || App.route !== 'stats') return;
     anchor = anchor || U.today();
     const tabs = Object.keys(MODE).map(k =>
-      `<button class="cal-tab ${mode === k ? 'on' : ''}" data-st-mode="${k}">${MODE[k]}</button>`).join('');
+      `<button class="${mode === k ? 'on' : ''}" data-st-mode="${k}">${MODE[k]}</button>`).join('');
+    const isCur = titleOf(mode, anchor) === titleOf(mode, U.today());
     root.innerHTML = `
     <div class="cal-wrap st-page">
-      <div class="cal-bar">
-        <div class="cal-tabs">${tabs}</div>
-        <div class="cal-nav">
+      <div class="st-head">
+        <div class="st-tabs">${tabs}</div>
+        <div class="st-nav">
           <button class="cal-navbtn" data-act="stPrev" aria-label="上一段">&#8249;</button>
-          <div class="cal-title-wrap"><div class="cal-title">${U.esc(titleOf(mode, anchor))}</div></div>
+          <div class="st-period">${U.esc(titleOf(mode, anchor))}</div>
           <button class="cal-navbtn" data-act="stNext" aria-label="下一段">&#8250;</button>
-          <button class="cal-today" data-act="stToday">今天</button>
+          ${isCur ? '' : '<button class="cal-today" data-act="stToday">回到今天</button>'}
         </div>
       </div>
       <div class="st-search">
-        <svg class="ico"><use href="#i-search"/></svg>
-        <input class="input" id="stKw" placeholder="" value="${U.esc(keyword)}">
+        <input class="input" id="stKw" placeholder="输入关键词（留空统计全部）" value="${U.esc(keyword)}">
         <button class="btn btn-ghost btn-sm" id="stClear" data-act="stClear" style="${keyword ? '' : 'display:none'}">清空</button>
       </div>
       <div id="stResults">${resultsHTML()}</div>
@@ -191,7 +217,13 @@ const Stats = (() => {
       mode = b.dataset.stMode; anchor = U.today(); render();
     });
     U.rebind(root, 'stats', e => {
-      const a = e.target.closest('[data-act]'); if (!a) return;
+      const a = e.target.closest('[data-act]');
+      if (!a) {
+        // 点格子 / 周行：查看这一天完成的全部事项
+        const cell = e.target.closest('[data-day]');
+        if (cell) openDay(cell.dataset.day);
+        return;
+      }
       const act = a.dataset.act;
       if (act === 'stPrev') shift(-1);
       else if (act === 'stNext') shift(1);

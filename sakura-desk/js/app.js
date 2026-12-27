@@ -85,6 +85,9 @@ const App = (() => {
       try { Todo.ensureAllTemplateInstances(); } catch (_) {}
     }
     Views[r].render(v);
+    // 首屏渲染完成 → 撤掉 index.html 里内联的启动占位（避免打开时长时间一片空白）
+    const sp = document.getElementById('bootSplash');
+    if (sp && sp.parentNode) sp.parentNode.removeChild(sp);
     // 移动端切换路由后回到顶部
     if (U.isMobile()) window.scrollTo(0, 0);
   }
@@ -117,7 +120,7 @@ const App = (() => {
     <path d="M10 1c3 2.5 5 5.5 5 8.5S12.8 15 10 19C7.2 15 5 12.5 5 9.5S7 3.5 10 1z"
       fill="${c}" opacity=".85"/></svg>`;
 
-  function sakura(n = 22) {
+  function sakura(n = 16) {
     const layer = U.$('#sakuraLayer');
     const colors = ['#ffc2d6', '#ffd6e4', '#ffb0c9', '#ffe3ec', '#ffa8c4'];
     for (let i = 0; i < n; i++) {
@@ -152,7 +155,6 @@ const App = (() => {
 
   function init() {
     applyNight();
-    sakura();
     // 跨窗口实时同步：其他同源标签页改了数据，本页自动重渲染当前视图
     DB.setRemoteHandler(() => {
       const r = App.route;
@@ -171,6 +173,11 @@ const App = (() => {
       if (e.key === 'n' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); quickAddMenu(); }
     });
     bootAndDemo();
+    // 樱花只是装饰：等首屏渲染完、浏览器空闲时再铺，别和首屏渲染抢主线程（打开更快）；
+    // 手机端花瓣数量也减半，少一堆一直在跑的动画。
+    const petals = () => sakura(U.isMobile() ? 9 : 16);
+    if (window.requestIdleCallback) requestIdleCallback(petals, { timeout: 900 });
+    else setTimeout(petals, 80);
   }
 
   function backupGuard() {

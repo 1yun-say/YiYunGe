@@ -60,6 +60,10 @@ const Students = (() => {
     const pub = App.isPublic();
     ensureOrder();
     let list = DB.data.students.slice().sort((a, b) => {
+      // 「全部」：按档案编号＝签约日期口径，越新的越靠前（v2.18.6 用户拍板）
+      if (tab === 'all') {
+        return (b.signDate || '').localeCompare(a.signDate || '') || (b.createdAt || 0) - (a.createdAt || 0);
+      }
       const r = (a.order || 0) - (b.order || 0);
       if (r !== 0) return r;
       const f = freqRank(b.freq) - freqRank(a.freq);
@@ -115,8 +119,9 @@ const Students = (() => {
     root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
     U.rebind(root, 'students', onClick);
 
-    /* 桌面端：未筛选时可拖拽卡片排序（包 try，避免异常影响其他绑定） */
-    if (!U.isMobile() && tab === 'all' && !kw) {
+    /* 桌面端：未筛选时可拖拽卡片排序（包 try，避免异常影响其他绑定）。
+       「全部」已固定按签约日期新→旧排序，不再吃 order，所以拖拽排序放在「在读」里。 */
+    if (!U.isMobile() && tab === 'active' && !kw) {
       try {
         U.draggableSortable(root.querySelector('#stuGrid'), '.stu-card', newOrder => {
           const byId = {}; DB.data.students.forEach(s => byId[s.id] = s);
@@ -130,8 +135,11 @@ const Students = (() => {
   function cardHTML(s) {
     const pub = App.isPublic();
     const st = STATUS[s.status] || STATUS.active;
+    // 圆点颜色按「状态」统一（v2.18.6 用户拍板）：同一状态的学员圆点同色，
+    // 不再按第一个学科五颜六色；在读统一用主题粉，试课金、暂停蓝、结课灰。
+    const DOT = { active: 'var(--pink-400)', trial: '#e0a52e', paused: '#5b9bd5', ended: '#b9b0b6' };
+    const c = DOT[s.status] || 'var(--pink-400)';
     const subs = DB.studentSubjects(s);
-    const c = U.subColor((subs[0] || {}).subject || '其它');
     const stat = statOf(s);
     return `<div class="stu-card ${s.status} ${U.isMobile() ? 'collapsed' : ''}" data-id="${s.id}" data-key="${s.id}">
       <div class="stu-top">
@@ -241,12 +249,14 @@ const Students = (() => {
       wide: true,
       okText: isNew ? '创建档案' : '保存修改',
       body: `
-      <div class="field">
-        <label>签约日期</label>
-        <input class="input mono" id="f_date" value="${U.esc(init.signDate || '')}">
+      <div class="frow">
+        <div class="field">
+          <label>签约日期</label>
+          <input class="input mono" id="f_date" value="${U.esc(init.signDate || '')}">
+        </div>
+        <div class="field"><label>学生姓名</label><input class="input" id="f_sname" value="${U.esc(init.parentName || init.studentName || '')}"></div>
       </div>
-      <div class="field"><label>学生姓名</label><input class="input" id="f_sname" value="${U.esc(init.parentName || init.studentName || '')}"></div>
-      <div class="row">
+      <div class="frow">
         <div class="field"><label>授课老师</label>
           <input class="input" id="f_tname" list="dl-teachers" value="${U.esc(teacherName0)}">
           <datalist id="dl-teachers">${teachers.map(t => `<option value="${U.esc(t.name)}">`).join('')}</datalist>
@@ -256,23 +266,24 @@ const Students = (() => {
             ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === init.status ? 'selected' : ''}>${v.name}</option>`).join('')}
           </select></div>
       </div>
-      <div class="field"><label>上课频率</label>
-        <select class="input" id="f_freq">
-          ${FREQ.map(f => `<option value="${f.v}" ${f.v === (init.freq || '') ? 'selected' : ''}>${f.name}</option>`).join('')}
-        </select></div>
-      <div class="field" id="trialWrap" style="display:${init.status === 'trial' ? 'flex' : 'none'}">
-        <label>试课日期</label>
-        <input type="date" class="input" id="f_trial" value="${init.trialDate || U.today()}">
+      <div class="frow">
+        <div class="field"><label>上课频率</label>
+          <select class="input" id="f_freq">
+            ${FREQ.map(f => `<option value="${f.v}" ${f.v === (init.freq || '') ? 'selected' : ''}>${f.name}</option>`).join('')}
+          </select></div>
+        <div class="field" id="trialWrap" style="display:${init.status === 'trial' ? 'flex' : 'none'}">
+          <label>试课日期</label>
+          <input type="date" class="input" id="f_trial" value="${init.trialDate || U.today()}">
+        </div>
       </div>
       <div class="divider"></div>
-      <div class="field" style="margin-bottom:0">
+      <div class="field" style="margin-bottom:9px">
         <label>学科与课时</label>
         <datalist id="dl-grades">${DB.GRADES.concat(cg.grades).map(g => `<option value="${U.esc(g)}">`).join('')}</datalist>
         <datalist id="dl-subjects">${DB.SUBJECTS.concat(cg.subjects).map(x => `<option value="${U.esc(x)}">`).join('')}</datalist>
-        <div id="subjWrap" style="display:flex;flex-direction:column;gap:8px;margin-bottom:9px"></div>
-        <button class="btn btn-sm btn-ghost" id="addSubj">＋ 添加学科</button>
+        <div id="subjWrap" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px"></div>
+        <button class="btn btn-sm btn-ghost" id="addSubj" style="align-self:flex-start">＋ 添加学科</button>
       </div>
-      <div class="divider"></div>
       <div class="field"><label>备注</label>
         <textarea class="input" id="f_note">${U.esc(init.note || '')}</textarea></div>`,
       onOk: b => { const r = gatherStudent(b, isNew, s); return r.ok; }

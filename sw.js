@@ -1,10 +1,10 @@
 /* 逸云阁工作台 Service Worker — 页面 network-first、静态资源 cache-first，离线可用、重复打开秒开 */
-const CACHE_NAME = 'yiyunge-v2.18.5';
+const CACHE_NAME = 'yiyunge-v2.18.6';
 const BRAND_CACHE = 'yiyunge-brand-icons';
 /* VERSION 必须跟 index.html 里所有 ?v= 保持一致：
  * 此前硬编码成 2.13.1，导致 PRECACHE 缓存的是 ?v=2.13.1 这套 key，而页面请求 ?v=2.14.x，
  * 一是 PRECACHE 整套白缓存，二是离线首次打开资源全部 miss（会拿到 index.html 当 JS 用而白屏）。 */
-const VERSION = '2.18.5';
+const VERSION = '2.18.6';
 /* 预缓存应用骨架。注意：html2canvas.min.js / xlsx.full.min.js 不再预缓存——
  * 这两个大库改为「按需懒加载」（方法一），仅首次用到时由 fetch 处理缓存，避免冷启动白下载约 1MB。 */
 const PRECACHE = [
@@ -27,6 +27,7 @@ const PRECACHE = [
   './js/dashboard.js?v=' + VERSION,
   './js/settings.js?v=' + VERSION,
   './js/extra.js?v=' + VERSION,
+  './js/stats.js?v=' + VERSION,
   './js/pwa.js?v=' + VERSION,
   './js/app.js?v=' + VERSION
 ];
@@ -65,16 +66,34 @@ self.addEventListener('fetch', e => {
     (req.headers.get('accept') || '').includes('text/html') ||
     /\/(index\.html)?$/.test(url.pathname);
   if (isPage) {
-    e.respondWith(
-      fetch(req, { cache: 'no-store' }).then(res => {
+    /* v2.18.6：页面 HTML 仍是「优先网络拿最新版」，但网络慢时不再干等——
+       以前打开 App 会白屏几秒，就是因为这一句在没有超时的情况下等线上 HTML 返回。
+       现在让「网络」和「本地缓存」赛跑：缓存命中后最多再等 800ms，超时就先用缓存页面顶上，
+       网络结果回来后照样写入缓存（下次打开即最新）；网络出错则立刻回退缓存。 */
+    e.respondWith(new Promise(resolve => {
+      let settled = false;
+      const done = resp => { if (!settled && resp) { settled = true; resolve(resp); } };
+      const cacheP = caches.match(cacheKey)
+        .then(h => h || caches.match('./index.html'))
+        .then(h => h || caches.match('./'))
+        .catch(() => null);
+      const netP = fetch(req, { cache: 'no-store' }).then(res => {
         if (res && res.status === 200 && res.type === 'basic') {
-          caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, res.clone()));
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, clone)).catch(() => {});
         }
         return res;
-      }).catch(() => caches.match(cacheKey)
-        .then(h => h || caches.match('./index.html'))
-        .then(h => h || caches.match('./')))
-    );
+      });
+      const timer = setTimeout(() => { cacheP.then(done).catch(() => {}); }, 800);
+      netP.then(res => {
+        clearTimeout(timer);
+        if (res && res.status === 200) { done(res); return; }
+        cacheP.then(h => done(h || res)).catch(() => done(res));
+      }).catch(() => {
+        clearTimeout(timer);
+        cacheP.then(h => done(h)).catch(() => done(Response.error()));
+      });
+    }));
     return;
   }
 

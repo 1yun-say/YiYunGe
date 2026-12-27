@@ -62,9 +62,9 @@ const More = (() => {
     { go: 'finance', ic: 'i-coin', name: '财务统计', desc: '三本账' },
     { go: 'scripts', ic: 'i-chat', name: '常用话术', desc: '标准回复' }
   ];
-  // 工具入口：桌面 / 手机都显示
+  // 工具入口：桌面 / 手机都显示（v2.18.6：原来的「搜索」换成「查找统计」，直接进完成统计页）
   const toolTiles = [
-    { act: 'search', ic: 'i-search', name: '搜索', desc: '全局查找' },
+    { go: 'stats', ic: 'i-search', name: '查找统计', desc: '按关键词统计完成' },
     { go: 'changelog', ic: 'i-log', name: '更新日志', desc: '版本记录' }
   ];
 
@@ -126,9 +126,9 @@ const More = (() => {
           <b>${t.name}</b><small>${t.desc}</small></div>`).join('')}
       </div>
       <div class="more-sync-row">
-        <div class="card" style="margin:0">
-          <div class="card-h"><h3>导入数据</h3></div>
-          <button class="btn btn-primary btn-sm" data-act="m-import">选择备份文件导入</button>
+        <div class="card more-import-card" style="margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <h3 style="font-size:15px;margin:0;white-space:nowrap">导入数据</h3>
+          <button class="btn btn-primary btn-sm" data-act="m-import" style="white-space:nowrap">选择备份文件导入</button>
           <input type="file" id="mFileIn" accept="application/json" style="display:none">
         </div>
         ${syncCardHTML()}
@@ -193,7 +193,7 @@ const More = (() => {
       r.readAsText(f);
     };
   }
-  Views.more = { title: '我的', sub: '搜索 · 更新日志', render() { render(); } };
+  Views.more = { title: '我的', sub: '查找统计 · 更新日志', render() { render(); } };
   return { render };
 })();
 
@@ -366,6 +366,18 @@ const Changelog = (() => {
   /* 更新日志数据：每个版本 = {ver, date, items:[html...], divider?, held?}
      新增版本只需在 CHANGELOG 数组顶部 push 一个对象，无需再手写大段模板。 */
   const CHANGELOG = [
+    { ver: `v2.18.6`, date: `2026-12-28`, held: false, divider: false,
+      items: [`<b>打开更快、不再白屏</b>：以前打开 App 要先等线上页面返回才算开始（网络慢就白屏几秒）。现在缓存里有页面就先顶上、网络超过 0.8 秒不再干等；同时加了极简启动占位（花瓣 logo +「正在打开…」），首屏渲染完立刻撤掉；樱花飘落改到首屏渲染完再铺、手机端花瓣减半。`,
+        `<b>页面放得下就滑不动了</b>：手机端改成整页锁定，只有内容真的超出屏幕时页面内部才能上下滚——主页、日历、我的 显示完整后不会再被拖着上下晃。`,
+        `<b>学员卡圆点按状态统一</b>：不再按第一个学科五颜六色；在读统一主题粉，试课金、暂停蓝、结课灰。`,
+        `<b>「全部」学员按档案编号排序</b>：编号以签约日期开头，现在越新签的排越前面（同日期按新建时间）；「在读」仍保留你手动拖的顺序。`,
+        `<b>新建学员档案弹窗压缩</b>：签约日期+姓名、老师+状态、频率+试课日期并成双列；学科与课时由两列四行改成四列紧凑一行半，整窗不再超出屏幕。`,
+        `<b>排课弹窗压缩 + 取消批注</b>：开始日期与开始时间并排不再超出方框；时长与重复方式并排；删掉「批注」输入框（排课与编辑课时都不再出现，已有批注数据原样保留）。`,
+        `<b>「我的」页重排</b>：六个磁贴改一行三个；「导入数据」标题和「选择备份文件导入」按钮放同一行；数据管理删掉所有小字说明、「载入演示数据」，剩下四个按钮两两并排；云同步去掉「（免费 · 三端统一）」副标题，手机端下拉框文字垂直居中不再偏上；应用图标删掉说明小字，上传图片 / 恢复默认与图标同一行。`,
+        `<b>提醒事项顶部重排</b>：删掉「清理旧事项」；日期收进独立的圆角条里、与前后翻页箭头紧挨着；每天的「添加事项…」输入框默认收起，点当天卡片空白处才展开并聚焦（连续录入时保持展开）。`,
+        `<b>「查找统计」取代「搜索」入口</b>：我的页那个「搜索」格子换成「查找统计」，点开直接进完成统计页。`,
+        `<b>完成统计页重做</b>：标题栏改为「周/月/年」整行分段 + 居中期间标题（不在当前周期才出现「回到今天」）；去掉搜索框里多余的放大镜图标；「本学期完成 N 次」汇总居中；周视图改成周一到周日一天一行卡片；标题一律原样显示不再被关键词切掉开头；月/年格子等高、去掉「还有 N 条」（只列前几条，点格子或周行弹出当天全部完成事项）。`,
+        `<b>Service Worker 预缓存补齐</b>：统计页脚本此前不在预缓存清单里，现已补上；版本号同步 v2.18.6。`] },
     { ver: `v2.18.5`, date: `2026-12-27`, held: false, divider: false,
       items: [`<b>主页上半部分留白调到适中</b>：问候语、统计卡和列表卡的字号与间距收回到「比原来松一点」的程度，不再过于松散；快捷入口保持不变。`,
         `<b>老师排行金额不再被截断</b>：手机端排行卡片里的课酬 / 收入改为四舍五入到整数元显示，数字更短、能完整显示又不超出方框。`] },

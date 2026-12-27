@@ -26,9 +26,6 @@ const Settings = (() => {
     if (!root || App.route !== 'settings') return;
     const d = DB.data;
     const sc = (DB.data.settings.sync) || {};
-    const size = (() => { try { return (JSON.stringify(d).length / 1024).toFixed(1) + ' KB'; } catch (e) { return '-'; } })();
-    const savedAt = d.__savedAt ? U.fmtTime(d.__savedAt) : '尚未保存';
-    const lastBk = d.settings.lastBackupAt ? U.fmtTime(d.settings.lastBackupAt) : null;
     const preImp = DB.preImportInfo();
 
     // 当前打开的若是「含数据的离线版」文件，明确告知里面装了什么、是否已经载入
@@ -47,21 +44,13 @@ const Settings = (() => {
     root.innerHTML = `
     <div class="grid g2">
       <div class="card">
-        <div class="card-h"><h3>数据管理</h3><span class="sub">本地存储 ${size}</span></div>
-        <div class="edit-time" style="margin-bottom:10px">
-          <svg class="ico"><use href="#i-bell"/></svg>已自动保存在本机浏览器 · 上次保存：${savedAt}</div>
-        <p class="muted" style="font-size:12.5px;margin-bottom:12px">
-          每次操作都会自动保存到本机浏览器（关掉再开数据还在）。但浏览器本地存储按「设备+浏览器」隔离，<b>换设备、换浏览器、清缓存或隐私模式都会看不到这份数据</b>。</p>
-        <div style="display:flex;flex-wrap:wrap;gap:9px">
+        <div class="card-h"><h3>数据管理</h3></div>
+        <div class="dm-actions" style="display:flex;flex-wrap:wrap;gap:9px">
           <button class="btn btn-primary" data-act="backupNow">立即备份</button>
           <button class="btn btn-ghost" data-act="export">导出备份 JSON</button>
           <button class="btn btn-ghost" data-act="import">导入备份</button>
-          <button class="btn btn-ghost" data-act="demo">载入演示数据</button>
           <button class="btn btn-danger" data-act="clear">清空全部数据</button>
         </div>
-        <div class="edit-time ${lastBk && Date.now() - d.settings.lastBackupAt > 7 * U.MS_PER_DAY ? 'warn' : ''}" style="margin-top:10px">
-          <svg class="ico"><use href="#i-check"/></svg>
-          ${lastBk ? `上次导出备份：${lastBk}` : '还没有导出过备份，建议现在导出一份存到手机或网盘'}</div>
         ${preImp ? `<div class="edit-time hide-on-mobile" style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <span>已保留「${U.fmtTime(preImp.at)} 导入前」的数据快照${preImp.counts ? `（学员 ${preImp.counts.students} · 课程 ${preImp.counts.lessons}）` : ''}</span>
           <button class="btn btn-ghost btn-sm" data-act="undoImport">撤销上次导入</button>
@@ -80,17 +69,11 @@ const Settings = (() => {
 
       <div class="card" style="display:flex;flex-direction:column">
         <div class="card-h"><h3>应用图标（逸云阁头像）</h3></div>
-        <p class="muted" style="font-size:12.5px;margin-bottom:12px">上传一张图片替换侧边栏的逸云阁图标，仅保存在本机与加密云同步中，不上传服务器。</p>
-        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <div class="brand-row">
           <div id="brandPreview" style="width:64px;height:64px;border-radius:14px;overflow:hidden;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--pink-50);flex:none">${brandLogoHTML(DB.data.settings.brandLogo)}</div>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <input type="file" id="brandFile" accept="image/*" style="display:none">
-            <div style="display:flex;gap:9px;flex-wrap:wrap">
-              <button class="btn btn-primary btn-sm" data-act="brandUpload">上传图片</button>
-              ${DB.data.settings.brandLogo ? '<button class="btn btn-ghost btn-sm" data-act="brandReset">恢复默认</button>' : ''}
-            </div>
-            <span class="muted" style="font-size:11px">建议正方形图片，自动缩放至 256×256；更换后手机桌面旧图标需删除重加</span>
-          </div>
+          <input type="file" id="brandFile" accept="image/*" style="display:none">
+          <button class="btn btn-primary btn-sm" data-act="brandUpload">上传图片</button>
+          ${DB.data.settings.brandLogo ? '<button class="btn btn-ghost btn-sm" data-act="brandReset">恢复默认</button>' : ''}
         </div>
         <div class="divider"></div>
         <div class="card-h" style="margin-bottom:6px"><h3 style="font-size:14px">外观（夜览模式）</h3></div>
@@ -102,7 +85,7 @@ const Settings = (() => {
       </div>
 
       <div class="card" style="grid-column:1/-1">
-        <div class="card-h"><h3>云同步（免费 · 三端统一）</h3><span class="sub sync-status" id="syncStatus">未连接</span></div>
+        <div class="card-h"><h3>云同步</h3><span class="sub sync-status" id="syncStatus">未连接</span></div>
         <div class="field" style="max-width:440px">
           <label>同步服务商</label>
           <select class="input" id="syncProvider">
@@ -185,9 +168,6 @@ const Settings = (() => {
             try { DB.restorePreImport(); App.boot(); U.toast('已恢复到导入前的数据', 'ok'); }
             catch (err) { U.toast('撤销失败：' + err.message, 'warn'); }
           }, '恢复');
-          break;
-        case 'demo':
-          U.confirm('载入演示数据会覆盖当前全部数据，确定吗？', () => { DB.reset(true); App.boot(); U.toast('已载入演示数据'); }, '覆盖载入');
           break;
         case 'clear':
           U.confirm('清空后无法恢复（模板与话术会保留初始版本），建议先导出备份。确定清空？', () => {

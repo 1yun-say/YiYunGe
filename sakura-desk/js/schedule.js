@@ -553,7 +553,10 @@ const Schedule = (() => {
     }
     const dates = genDates(mode, wds, d0, weeks);
     const seriesId = (mode !== 'none' && dates.length > 1) ? U.uid('ser') : null;
-    const incomeNote = U.$('#f_inote', b).value.trim();
+    // 排课弹窗已按用户要求取消「批注」输入框（v2.18.6）：新排的课不带批注；
+    // 用可选读取保证即使以后加回来也不会因找不到元素而报错。
+    const inoteEl = U.$('#f_inote', b);
+    const incomeNote = inoteEl ? inoteEl.value.trim() : '';
     let conf = 0;
     const bcolor = U.$('#f_color', b).value, balpha = +U.$('#f_alpha', b).value || LESSON_ALPHA_DEFAULT;
     rememberBookColor(bcolor);
@@ -609,12 +612,14 @@ const Schedule = (() => {
     const dur = +U.$('#f_len', b).value || l.duration;
     const fee = +U.$('#f_fee', b).value || 0;
     const com = +U.$('#f_com', b).value || 0;
-    const incomeNote = U.$('#f_inote', b).value.trim();
+    const inoteEl = U.$('#f_inote', b);
+    const incomeNote = inoteEl ? inoteEl.value.trim() : null;   // 编辑弹窗也没有批注输入框了：保留原有批注不被清空
     const st = U.$('#f_st', b).value, tid = U.$('#f_tid', b).value, note = U.$('#f_n', b).value.trim();
     const color = U.$('#f_color', b).value, alpha = +U.$('#f_alpha', b).value;
     set.forEach(x => {
       x.start = start; x.duration = dur; x.tuition = fee; x.commission = com; x.status = st; x.teacherId = tid; x.note = note;
-      x.incomeNote = incomeNote; x.color = color; x.alpha = alpha; x._mt = Date.now();
+      if (incomeNote !== null) x.incomeNote = incomeNote;
+      x.color = color; x.alpha = alpha; x._mt = Date.now();
       if (scope === 'once') { x.date = date; x.seriesId = null; }  // 仅此一次：日期也改，并脱离系列
     });
     const ocEl = U.$('#f_oc', b), oaEl = U.$('#f_oa', b);
@@ -640,27 +645,37 @@ const Schedule = (() => {
         <select class="input" id="f_s">${stus.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${U.esc(s.parentName)}（${DB.studentSubjects(s).map(x => x.grade + x.subject).join('/')}）</option>`).join('')}</select></div>
       <div class="field"><label>学科</label>
         <select class="input" id="f_sub">${subs.map(sb => `<option value="${sb.id}" ${sb.id === (subs[0] || {}).id ? 'selected' : ''}>${U.esc(sb.grade + sb.subject)} · ${U.money(sb.tuition)}/${sb.duration}分</option>`).join('')}</select></div>
-      <div class="field"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
-      <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
-      <div class="field"><label>时长（分钟）</label><input type="number" class="input" id="f_len" value="${subs[0] ? subs[0].duration : 60}" min="15" step="15"></div>
-      <div class="field"><label>重复方式</label>
-        <select class="input" id="f_rep">
-          <option value="none">不重复（仅这一次）</option>
-          <option value="week" ${fixed0.length ? 'selected' : ''}>每周（自选星期）</option>
-          <option value="biweek">每两周（自选星期）</option>
-          <option value="contig">连续 N 周（同一星期）</option>
-        </select></div>
-      <div class="field" id="wdWrap" style="display:${fixed0.length ? 'flex' : 'none'};flex-wrap:wrap;gap:10px;align-items:center">
+      <div class="frow">
+        <div class="field"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
+        <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label>时长（分钟）</label><input type="number" class="input" id="f_len" value="${subs[0] ? subs[0].duration : 60}" min="15" step="15"></div>
+        <div class="field"><label>重复方式</label>
+          <select class="input" id="f_rep">
+            <option value="none">不重复（仅这一次）</option>
+            <option value="week" ${fixed0.length ? 'selected' : ''}>每周（自选星期）</option>
+            <option value="biweek">每两周（自选星期）</option>
+            <option value="contig">连续 N 周</option>
+          </select></div>
+      </div>
+      <div class="field" id="wdWrap" style="display:${fixed0.length ? 'flex' : 'none'};flex-wrap:wrap;gap:8px 10px;align-items:center">
         ${[1, 2, 3, 4, 5, 6, 0].map(wd => `<label style="display:flex;align-items:center;gap:4px;font-size:13px;cursor:pointer">
           <input type="checkbox" class="wd-chk" value="${wd}" ${presetWds.includes(wd) ? 'checked' : ''}>周${WD_SHORT[wd]}</label>`).join('')}
       </div>
-      <div class="field" id="weeksWrap" style="display:${fixed0.length ? 'flex' : 'none'}"><label>重复周数</label><input type="number" class="input" id="f_weeks" value="12" min="1" max="52" style="width:120px"></div>
-      <div class="field"><label class="switch-row" style="margin:0;cursor:pointer">
-        <input type="checkbox" id="f_fixed" ${fixed0.length ? 'checked' : ''}> 设为固定上课时间</label></div>
-      <div class="field secret"><label>批注</label><input class="input" id="f_inote"></div>
-      <div class="field"><label>状态</label>
-        <select class="input" id="f_st"><option value="scheduled">待上课</option><option value="done">已完成</option></select></div>
-      <div class="field"><label>课堂备注</label><input class="input" id="f_n"></div>
+      <div class="field" id="weeksWrap" style="display:${fixed0.length ? 'flex' : 'none'};flex-direction:row;align-items:center;gap:10px">
+        <label style="flex:none">重复周数</label>
+        <input type="number" class="input" id="f_weeks" value="12" min="1" max="52" style="width:92px;flex:none">
+      </div>
+      <div class="field" style="margin:2px 0 8px">
+        <label class="switch-row" style="margin:0;cursor:pointer">
+          <input type="checkbox" id="f_fixed" ${fixed0.length ? 'checked' : ''}> 设为固定上课时间</label>
+      </div>
+      <div class="frow">
+        <div class="field"><label>状态</label>
+          <select class="input" id="f_st"><option value="scheduled">待上课</option><option value="done">已完成</option></select></div>
+        <div class="field"><label>课堂备注</label><input class="input" id="f_n"></div>
+      </div>
       <div class="field"><label>课程颜色</label>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0">
           <input type="color" class="input" id="f_color" value="${defColor}" style="width:46px;flex:0 0 46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">
@@ -699,17 +714,22 @@ const Schedule = (() => {
       ${ov.length ? `<div class="tag alert" style="margin-bottom:11px">该时段与 ${ov.length} 节课重叠：${ov.map(x => {
         const y = DB.student(x.studentId) || {}; return U.esc((y.parentName || '?') + ' ' + x.start);
       }).join('、')}</div>` : ''}
-      <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${l.date}"></div>
-      <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${l.start}" step="900"></div>
-      <div class="field"><label>时长</label><input type="number" class="input" id="f_len" value="${l.duration}" min="15" step="15"></div>
-      <div class="field"><label>课时费（家长端）</label><input type="number" class="input" id="f_fee" value="${l.tuition}"></div>
-      <div class="field secret"><label>我的抽成</label><input type="number" class="input" id="f_com" value="${l.commission}"></div>
-      <div class="field"><label>状态</label><select class="input" id="f_st">
-        <option value="scheduled" ${l.status === 'scheduled' ? 'selected' : ''}>待上课</option>
-        <option value="done" ${l.status === 'done' ? 'selected' : ''}>已完成</option>
-        <option value="cancelled" ${l.status === 'cancelled' ? 'selected' : ''}>已取消 / 请假</option>
-      </select></div>
-      <div class="field secret"><label>批注</label><input class="input" id="f_inote" value="${U.esc(l.incomeNote || '')}"></div>
+      <div class="frow">
+        <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${l.date}"></div>
+        <div class="field"><label>开始时间</label><input type="time" class="input" id="f_t" value="${l.start}" step="900"></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label>时长</label><input type="number" class="input" id="f_len" value="${l.duration}" min="15" step="15"></div>
+        <div class="field"><label>课时费（家长端）</label><input type="number" class="input" id="f_fee" value="${l.tuition}"></div>
+      </div>
+      <div class="frow">
+        <div class="field secret"><label>我的抽成</label><input type="number" class="input" id="f_com" value="${l.commission}"></div>
+        <div class="field"><label>状态</label><select class="input" id="f_st">
+          <option value="scheduled" ${l.status === 'scheduled' ? 'selected' : ''}>待上课</option>
+          <option value="done" ${l.status === 'done' ? 'selected' : ''}>已完成</option>
+          <option value="cancelled" ${l.status === 'cancelled' ? 'selected' : ''}>已取消 / 请假</option>
+        </select></div>
+      </div>
       <div class="field"><label>课程颜色</label>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0">
           <input type="color" class="input" id="f_color" value="${lessonColorHex(l)}" style="width:46px;flex:0 0 46px;height:32px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer">

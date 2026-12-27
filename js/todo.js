@@ -27,6 +27,9 @@ const Todo = (() => {
     return { title: m[0].trim(), note: m.length > 1 ? m.slice(1).join('|').trim() : '' };
   }
   let curDate = U.today();
+  /* 手机端：每天「添加事项…」输入框默认不显示（v2.18.6 用户要求「点击再显示」），
+     记录当前点开了哪一天的输入框；渲染后靠它把该天的输入框显示出来并聚焦。 */
+  let quickOpenDay = '';
   /* 输入草稿：输入框在每次 render() 时会被整体重建，切页（go()）又会直接清空 #view。
      只打了字、还没回车提交的内容若不单独留一份，就会「明明输入了，切个页面就没了」。
      key：桌面快速添加栏 'quick'；移动端每天行内框 'day:YYYY-MM-DD'。
@@ -376,6 +379,7 @@ const Todo = (() => {
     if (!title) return;
     add({ title, note, date: d, status: 'pending', slot: defaultSlot() });
     draftSet('day:' + d, '');     // 已提交：清掉这一天的草稿，别在重建后回填成重复内容
+    quickOpenDay = d;             // 连续录入：留住这一天的输入框（默认是收起的）
     render(); App.refreshBadge();
     // 立即把焦点交还给新输入框：原先延时 30ms，连续快速输入时这几个字会打在已被销毁的旧框上而丢失
     const n = U.$('.day-quick[data-date="' + d + '"]');
@@ -583,7 +587,6 @@ const Todo = (() => {
               <button class="btn btn-icon" data-act="prevDay" title="前一天">&#8249;</button>
               <input type="date" class="input" style="width:150px;padding:5px 8px" id="tdDate" value="${curDate}">
               <button class="btn btn-icon" data-act="nextDay" title="后一天">&#8250;</button>
-              <button class="btn btn-sm btn-ghost" data-act="cleanupPast" title="清理今天以前没打勾的旧事项">清理旧事项</button>
               ${dayMix.length ? `<label class="split-sw" title="按上午 / 下午分开显示"><input type="checkbox" data-act="toggleSplit" data-day="${curDate}" ${daySplitOn(curDate) ? 'checked' : ''}> 上下午分栏</label>` : ''}
             </div>
           </div>
@@ -763,7 +766,7 @@ const Todo = (() => {
            <div class="todo-list" style="display:none">${done.map(t => rowHTML(t, d, false)).join('')}</div>`
         : '';
       const header = `${U.cnDate(d)} <span class="wd">${U.wdName(d)}</span>${isDayToday ? '<span class="tag today-pill">今天</span>' : ''}`;
-      return `<section class="day-group${isDayToday ? ' today' : ''}">
+      return `<section class="day-group${isDayToday ? ' today' : ''}${quickOpenDay === d ? ' quick-open' : ''}">
         <div class="day-h">${header}${mixed.length ? `<label class="split-sw" title="按上午 / 下午分开显示"><input type="checkbox" data-act="toggleSplit" data-day="${d}" ${splitOn ? 'checked' : ''}> 上下午分栏</label>` : ''}</div>
         ${itemsHTML}
         ${doneHTML}
@@ -774,14 +777,15 @@ const Todo = (() => {
     root.innerHTML = `
     <div class="todo-mobile">
       <div class="todo-mbar">
-        <h3>${isToday ? '今日提醒事项' : U.cnDate(curDate) + ' 起'}</h3>
-        <div class="todo-mbar-actions">
-          <button class="btn btn-icon" data-act="prevDay" title="前一天">&#8249;</button>
+        <div class="todo-mbar-top">
+          <h3>${isToday ? '今日提醒事项' : U.cnDate(curDate) + ' 起'}</h3>
+          <button class="btn btn-icon" data-act="openStats" title="查找统计"><svg class="ico"><use href="#i-search"/></svg></button>
+        </div>
+        <div class="todo-mbar-date">
+          <button class="navbtn" data-act="prevDay" title="前一天">&#8249;</button>
           <input type="date" class="input" id="tdDate" value="${curDate}">
-          <button class="btn btn-icon" data-act="nextDay" title="后一天">&#8250;</button>
-          <button class="btn btn-icon" data-act="openStats" title="完成统计"><svg class="ico"><use href="#i-search"/></svg></button>
-          <button class="btn btn-sm btn-ghost" data-act="cleanupPast" title="清理今天以前没打勾的旧事项">清理旧事项</button>
-          ${isToday ? '' : '<button class="btn btn-sm btn-ghost" data-act="backToday">回到今天</button>'}
+          <button class="navbtn" data-act="nextDay" title="后一天">&#8250;</button>
+          ${isToday ? '' : '<button class="go-today" data-act="backToday">今天</button>'}
         </div>
       </div>
 
@@ -861,6 +865,19 @@ const Todo = (() => {
         if (rowEl && rowEl.dataset.id && !rowEl.dataset.eid) {
           const rowTodo = DB.data.todos.find(x => x.id === rowEl.dataset.id);
           if (rowTodo) toggleTodo(rowTodo, rowEl);
+          return;
+        }
+        if (rowEl) return;                              // 点在日程行上：不当作「添加事项」
+        if (e.target.closest('.split-sw') || e.target.classList.contains('day-quick')) return;
+        // 手机端：每天「添加事项…」输入框默认收起，点当天卡片（或日期头）空白处才展开并聚焦
+        const grp = e.target.closest('.day-group');
+        if (grp) {
+          const inp = grp.querySelector('.day-quick');
+          if (inp) {
+            quickOpenDay = inp.dataset.date || '';
+            grp.classList.add('quick-open');
+            setTimeout(() => { try { inp.focus(); } catch (_) {} }, 0);
+          }
         }
         return;
       }

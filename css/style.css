@@ -1547,3 +1547,125 @@ body.night .cal-month-cell.today{background:var(--card)}
   .cal-year-num{font-size:16px}
   .cal-year-sub{font-size:10px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 }
+
+/* ===================================================================
+   v2.18.6
+   ① 手机端整页锁定：内容放得下就不能上下滑（只有 .view 真的超出时才内部滚动）
+   ② 弹窗压缩：双列 .frow、更紧的字段间距、下拉文字垂直居中、日期/时间不超框
+   ③ 「我的」：3 列磁贴、导入数据标题与按钮同行、数据管理 2×2 按钮、应用图标一行
+   ④ 提醒事项：顶部重排（日期控件紧挨 ‹ ›）、去掉「添加事项…」常驻输入框（点一下才出）
+   ⑤ 完成统计：新标题栏、汇总居中、周视图逐日行卡、月/年格子等高、无「还有 N 条」
+   =================================================================== */
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.frow>*{min-width:0}
+.frow .field{margin-bottom:9px}
+
+@media (max-width:820px){
+  /* ① 整页锁定 */
+  html,body{height:100%!important;overflow:hidden!important;overflow-y:hidden!important}
+  .app{display:flex!important;flex-direction:column;height:100vh;height:100dvh;min-height:0!important;overflow:hidden}
+  .main{display:flex!important;flex-direction:column;flex:1;min-height:0;height:100%}
+  .view{flex:1;min-height:0;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+
+  /* ② 弹窗压缩 */
+  .modal-h{padding:12px 15px}
+  .modal-h h3{font-size:15px}
+  .modal-b{padding:12px 14px;max-height:calc(100vh - 150px - env(safe-area-inset-bottom))}
+  .modal-f{padding:9px 14px}
+  .modal-b .field{margin-bottom:8px;gap:3px}
+  .modal-b .field label{font-size:11.5px}
+  .modal-b .input{min-height:40px;padding:7px 10px;font-size:13px}
+  .modal-b textarea.input{min-height:54px}
+  .modal-b input[type="date"],.modal-b input[type="time"],.modal-b input[type="number"]{width:100%;min-width:0;max-width:100%}
+  .frow{gap:8px}
+  /* 下拉框在手机端文字偏上的根因：min-height 撑高后没有去掉纵向 padding */
+  select.input{padding-top:0;padding-bottom:0;height:44px;line-height:1.2}
+  .modal-b select.input{height:40px}
+
+  /* ③ 我的页 */
+  .mt-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+  .mtile{padding:14px 6px!important;gap:6px!important}
+  .mtile b{font-size:12.5px!important}
+  .more-view .brand-card{margin-bottom:12px!important}
+  .dm-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:9px}
+  .dm-actions .btn{width:100%;justify-content:center}
+  .brand-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+  .brand-row .btn{flex:1 1 0;min-width:0;white-space:nowrap;padding:0 6px}
+
+  /* 学员档案：学科行 4 列（原来是 2 列占 4 行） */
+  .subj-row{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:6px!important}
+  .subj-row .input{min-height:34px!important;padding:4px 6px!important;font-size:12px!important}
+  .subj-row .sg,.subj-row .sj,.subj-row .fee,.subj-row .com,.subj-row .dur,.subj-row .stj,.subj-row .sfq{flex:none!important;width:100%!important;min-width:0!important}
+  .subj-row select.input{height:34px!important;padding-left:4px!important;padding-right:0!important;font-size:11.5px!important}
+
+  /* ④ 提醒事项顶部 */
+  .todo-mbar{flex-direction:column;align-items:stretch;gap:9px}
+  .todo-mbar-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .todo-mbar-top h3{font-size:17px;font-weight:800;margin:0;white-space:nowrap}
+  .todo-mbar-date{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:4px 6px}
+  .todo-mbar-date .navbtn{width:36px;height:36px;flex:none;border-radius:10px;border:1px solid var(--line-2);background:#fff;color:var(--ink-2);font-size:19px;display:grid;place-items:center;line-height:1;padding:0}
+  .todo-mbar-date #tdDate{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;box-shadow:none!important;min-height:36px!important;height:36px;padding:0 2px;text-align:center;font-weight:700;font-size:14.5px;color:var(--ink-1)}
+  .todo-mbar-date .go-today{flex:none;height:36px;border-radius:10px;border:1px solid var(--line-2);background:#fff;color:var(--pink-600);font-size:12px;font-weight:600;padding:0 10px;display:inline-flex;align-items:center;gap:2px}
+}
+
+/* ④ 「添加事项…」默认不显示，点当天卡片任意处（或日期头）再出现 */
+.day-quick{display:none}
+.day-group.quick-open .day-quick{display:block}
+
+/* ⑤ 完成统计 */
+.st-head{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.st-tabs{display:flex;background:var(--pink-50);border-radius:14px;padding:3px;gap:2px}
+.st-tabs button{flex:1;border:none;background:transparent;color:var(--ink-2);font-size:13.5px;font-weight:600;border-radius:11px;cursor:pointer;min-height:34px;padding:5px 0}
+.st-tabs button.on{background:#fff;color:var(--pink-700);font-weight:700;box-shadow:0 1px 4px rgba(201,60,108,.18)}
+.st-nav{display:flex;align-items:center;justify-content:center;gap:8px}
+.st-period{font-size:17px;font-weight:800;color:var(--ink-1);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.st-nav .cal-today{margin-left:2px}
+.st-summary{text-align:center;font-size:13px;color:var(--ink-2);margin:0 0 12px;padding:10px 14px;
+  background:var(--pink-50);border:1px solid var(--line);border-radius:12px}
+.st-summary b{font-size:19px;color:var(--pink-600);margin:0 3px;font-weight:800}
+/* 周视图：一天一行卡片竖排 */
+.st-week-list{display:flex;flex-direction:column;gap:8px}
+.st-week-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-height:56px;cursor:pointer;transition:.15s}
+.st-week-row.done{border-color:var(--pink-300);background:linear-gradient(120deg,#fff,#fff2f7)}
+.st-week-row.today{box-shadow:0 0 0 2px var(--pink-100)}
+.st-wr-date{flex:none;width:46px;display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.st-wr-date b{font-size:13px;color:var(--ink-1)}
+.st-wr-date span{font-size:11px;color:var(--ink-3)}
+.st-wr-items{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.st-chip{display:inline-flex;align-items:center;gap:3px;max-width:100%;background:var(--pink-50);border-radius:8px;padding:2px 7px;font-size:11.5px;line-height:1.55;color:var(--ink-2);min-width:0}
+.st-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.st-chip b{color:var(--pink-600);font-weight:700;flex:none}
+.st-wr-none{font-size:11.5px;color:var(--ink-3)}
+.st-wr-n{flex:none;min-width:40px;text-align:right;font-size:11px;color:var(--ink-3);white-space:nowrap}
+.st-wr-n b{font-size:17px;font-weight:800;color:var(--pink-600);margin-right:1px}
+/* 月 / 年：格子等高、超出只截不提示（点格子看全部） */
+.st-grid.month .st-cell,.st-grid.year .st-cell{height:86px;min-height:0;overflow:hidden;cursor:pointer}
+.st-items{flex:1;overflow:hidden}
+.st-more{display:none}
+.st-cell-n{flex:none}
+.st-search .ico{display:none}
+@media (max-width:560px){
+  .st-summary{font-size:12px;padding:8px 10px}
+  .st-summary b{font-size:17px}
+  .st-grid.month .st-cell{height:74px!important;min-height:0!important}
+  .st-grid.year .st-cell{height:70px!important;min-height:0!important}
+  .st-week-row{padding:8px 10px;gap:8px;min-height:52px}
+  .st-wr-date{width:40px}
+  .st-chip{font-size:11px;padding:2px 6px}
+  .st-chip span{max-width:96px}
+  .st-wr-n{min-width:34px}
+  .st-wr-n b{font-size:15px}
+}
+
+/* 完成统计：点格子看当天全部 + 桌面端标题栏横排 */
+.st-day-list{display:flex;flex-direction:column;gap:7px}
+.st-day-row{display:flex;align-items:center;gap:7px;background:var(--pink-50);border-radius:9px;padding:8px 10px;font-size:13px;color:var(--ink-1)}
+.st-day-row i{width:6px;height:6px;border-radius:50%;background:var(--pink-400);flex:none}
+.st-day-row span{flex:1;min-width:0;word-break:break-all}
+.st-day-row b{color:var(--pink-600);flex:none}
+@media (min-width:821px){
+  .st-head{flex-direction:row;align-items:center;justify-content:space-between}
+  .st-tabs{width:auto;flex:none}
+  .st-tabs button{flex:none;padding:5px 18px}
+  .st-nav{justify-content:flex-end}
+}
