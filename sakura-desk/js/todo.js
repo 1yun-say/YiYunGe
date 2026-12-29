@@ -1431,8 +1431,8 @@ const Todo = (() => {
     const repVal = (typeof orig.repeat === 'string' || (orig.repeat && orig.repeat.type === 'custom'))
       ? orig.repeat : (orig.repeat && orig.repeat.type) || 'never';
 
-    // v2.18.12：短字段两两并排（时间|归属、重复|日期），不再每项各占一整行；
-    // 用固定两列 grid + minmax(0,1fr) + min-width:0 保证窄屏也不重叠、不超屏。
+    // v2.18.13：短字段两两并排（状态|优先级、时间|归属），「重复」占左列；
+    // 去掉编辑弹窗的「日期」输入框（日期由所在天决定，窄屏原生 date 框还容易超屏）。
     // 仍保留：无标签、时间可清空、底部「还原」。
     const repFull = U.buildRepeatControl(repVal);
     const repCut = repFull.indexOf('<div id="repCustom"');
@@ -1458,7 +1458,6 @@ const Todo = (() => {
           <option value="am" ${x.slot === 'am' ? 'selected' : ''}>上午</option>
           <option value="pm" ${x.slot === 'pm' ? 'selected' : ''}>下午</option></select></div>
         ${repField}
-        <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${U.esc(x.date || '')}"></div>
       </div>
       ${repPanel}
       <div class="field et-flag">
@@ -1488,7 +1487,6 @@ const Todo = (() => {
         t.time = U.$('#f_m', b).value || '';
         t.repeat = U.readRepeatControl(b);
         t.flag = U.$('#f_flag', b).checked;
-        t.date = U.$('#f_d', b).value || t.date;
         DB.save();
         if (after) after(); else { render(); App.refreshBadge(); }
       }
