@@ -542,16 +542,24 @@ const Schedule = (() => {
     const d0 = U.$('#f_d', b).value, t0 = U.$('#f_t', b).value;
     const len = +U.$('#f_len', b).value || sub.duration || DEFAULT_LESSON_DURATION;
     const mode = U.$('#f_rep', b).value;
-    if (!d0 || !t0) { U.toast('请填写日期与时间', 'warn'); return false; }
-    let wds = [], weeks = 1;
-    if (mode === 'week' || mode === 'biweek') {
-      wds = Array.from(b.querySelectorAll('.wd-chk')).filter(c => c.checked).map(c => +c.value);
-      if (!wds.length) { U.toast('请至少勾选一个上课星期', 'warn'); return false; }
-      weeks = +U.$('#f_weeks', b).value || 12;
-    } else if (mode === 'contig') {
-      weeks = +U.$('#f_weeks', b).value || 12;
+    if (!t0) { U.toast('请填写开始时间', 'warn'); return false; }
+    let wds = [], weeks = 1, dates = [];
+    if (mode === 'dates') {
+      // 指定日期（日历多选）：与提醒事项同款点选，可翻月多选；不依赖「开始日期」输入框
+      const get = b.__bookDates;
+      dates = (typeof get === 'function' ? get() : []).slice().sort();
+      if (!dates.length) { U.toast('请在日历上点选至少一个上课日期', 'warn'); return false; }
+    } else {
+      if (!d0) { U.toast('请填写开始日期', 'warn'); return false; }
+      if (mode === 'week' || mode === 'biweek') {
+        wds = Array.from(b.querySelectorAll('.wd-chk')).filter(c => c.checked).map(c => +c.value);
+        if (!wds.length) { U.toast('请至少勾选一个上课星期', 'warn'); return false; }
+        weeks = +U.$('#f_weeks', b).value || 12;
+      } else if (mode === 'contig') {
+        weeks = +U.$('#f_weeks', b).value || 12;
+      }
+      dates = genDates(mode, wds, d0, weeks);
     }
-    const dates = genDates(mode, wds, d0, weeks);
     const seriesId = (mode !== 'none' && dates.length > 1) ? U.uid('ser') : null;
     // 排课弹窗已按用户要求取消「批注」输入框（v2.18.6）：新排的课不带批注；
     // 用可选读取保证即使以后加回来也不会因找不到元素而报错。
@@ -579,31 +587,95 @@ const Schedule = (() => {
     U.toast(conf ? `已排 ${dates.length} 节课，其中 ${conf} 节与其它课时间重叠` : `已排 ${dates.length} 节课`, conf ? 'warn' : 'ok');
   }
   function wireBookChange(m) {
-    m.body.addEventListener('change', e => {
-      const rep = U.$('#f_rep'), wdWrap = U.$('#wdWrap'), weeksWrap = U.$('#weeksWrap');
+    const b = m.body;
+    const syncMode = () => {
+      const rep = U.$('#f_rep', b);
+      if (!rep) return;
+      const mode = rep.value;
+      const showWd = mode === 'week' || mode === 'biweek';
+      const wdWrap = U.$('#wdWrap', b), weeksWrap = U.$('#weeksWrap', b);
+      const datesWrap = U.$('#datesWrap', b), dWrap = U.$('#f_dWrap', b), fixedWrap = U.$('#fixedWrap', b);
+      if (wdWrap) wdWrap.style.display = showWd ? 'flex' : 'none';
+      if (weeksWrap) weeksWrap.style.display = (showWd || mode === 'contig') ? 'flex' : 'none';
+      if (datesWrap) datesWrap.style.display = mode === 'dates' ? 'block' : 'none';
+      if (dWrap) dWrap.style.display = mode === 'dates' ? 'none' : 'flex';
+      if (fixedWrap) fixedWrap.style.display = mode === 'dates' ? 'none' : 'block';
+    };
+    b.addEventListener('change', e => {
+      const rep = U.$('#f_rep', b);
       if (e.target.id === 'f_s') {
         const stu = DB.student(e.target.value);
         const sb = DB.studentSubjects(stu)[0] || {};
-        U.$('#f_sub').innerHTML = DB.studentSubjects(stu).map(x => `<option value="${x.id}">${U.esc(x.grade + x.subject)} · ${U.money(x.tuition)}/${x.duration}分</option>`).join('');
+        U.$('#f_sub', b).innerHTML = DB.studentSubjects(stu).map(x => `<option value="${x.id}">${U.esc(x.grade + x.subject)} · ${U.money(x.tuition)}/${x.duration}分</option>`).join('');
         const fx = sb.fixed || [];
         if (fx.length) {
           rep.value = 'week';
-          U.$('#wdWrap').querySelectorAll('.wd-chk').forEach(c => c.checked = fx.some(f => +f.wd === +c.value));
-          U.$('#f_fixed').checked = true;
-          U.$('#f_t').value = fx[0].start; U.$('#f_len').value = fx[0].duration;
+          U.$('#wdWrap', b).querySelectorAll('.wd-chk').forEach(c => c.checked = fx.some(f => +f.wd === +c.value));
+          U.$('#f_fixed', b).checked = true;
+          U.$('#f_t', b).value = fx[0].start; U.$('#f_len', b).value = fx[0].duration;
         } else {
-          U.$('#f_fixed').checked = false;
-          U.$('#f_len').value = sb.duration || DEFAULT_LESSON_DURATION;
+          U.$('#f_fixed', b).checked = false;
+          U.$('#f_len', b).value = sb.duration || DEFAULT_LESSON_DURATION;
           const ls0 = lastStartFor(stu.id);
-          if (ls0) U.$('#f_t').value = ls0;
+          if (ls0) U.$('#f_t', b).value = ls0;
         }
       }
-      if (rep) {
-        const showWd = rep.value === 'week' || rep.value === 'biweek';
-        if (wdWrap) wdWrap.style.display = showWd ? 'flex' : 'none';
-        if (weeksWrap) weeksWrap.style.display = (rep.value === 'week' || rep.value === 'biweek' || rep.value === 'contig') ? 'flex' : 'none';
-      }
+      syncMode();
     });
+    syncMode();
+  }
+  // 排课「指定日期」日历多选：与提醒事项指定日期同款交互（翻月 + 点选 + 清空）
+  function wireBookDates(b, presetDate) {
+    const calTitle = U.$('#bkCalTitle', b), calGrid = U.$('#bkCalGrid', b), calPicked = U.$('#bkCalPicked', b);
+    if (!calGrid) return;
+    let picked = [];
+    const base = (presetDate && /^\d{4}-\d{2}-\d{2}$/.test(presetDate)) ? presetDate : U.today();
+    let calY = +base.slice(0, 4), calM = +base.slice(5, 7);
+    const renderCal = () => {
+      calTitle.textContent = `${calY} 年 ${calM} 月`;
+      const first = new Date(calY, calM - 1, 1);
+      const startWd = (first.getDay() + 6) % 7;
+      const dim = new Date(calY, calM, 0).getDate();
+      let html = ['一', '二', '三', '四', '五', '六', '日'].map(w => `<span class="rep-cal-wd">${w}</span>`).join('');
+      for (let i = 0; i < startWd; i++) html += '<span class="rep-cal-cell empty"></span>';
+      for (let d = 1; d <= dim; d++) {
+        const iso = `${calY}-${U.pad(calM)}-${U.pad(d)}`;
+        const on = picked.indexOf(iso) >= 0;
+        html += `<button type="button" class="rep-cal-cell${on ? ' on' : ''}" data-date="${iso}" title="${iso}">${d}${on ? '<i></i>' : ''}</button>`;
+      }
+      calGrid.innerHTML = html;
+      calPicked.textContent = picked.length ? `已选 ${picked.length} 天：${picked.join('、')}` : '还没选日期';
+    };
+    const datesWrap = U.$('#datesWrap', b);
+    datesWrap.querySelectorAll('.rep-cal-nav').forEach(btn => {
+      btn.onclick = () => {
+        calM += +btn.dataset.nav;
+        if (calM > 12) { calM = 1; calY++; }
+        if (calM < 1) { calM = 12; calY--; }
+        renderCal();
+      };
+    });
+    calGrid.onclick = e => {
+      const cell = e.target.closest('.rep-cal-cell[data-date]');
+      if (!cell) return;
+      const iso = cell.dataset.date;
+      const i = picked.indexOf(iso);
+      if (i >= 0) {
+        picked.splice(i, 1);
+        cell.classList.remove('on');
+        const dot = cell.querySelector('i'); if (dot) dot.remove();
+      } else {
+        picked.push(iso);
+        picked.sort();
+        cell.classList.add('on');
+        cell.insertAdjacentHTML('beforeend', '<i></i>');
+      }
+      calPicked.textContent = picked.length ? `已选 ${picked.length} 天：${picked.join('、')}` : '还没选日期';
+    };
+    const clr = U.$('#bkCalClear', b);
+    if (clr) clr.onclick = () => { picked = []; renderCal(); };
+    b.__bookDates = () => picked.slice();
+    renderCal();
   }
   function commitEditLesson(b, l, future) {
     const scope = future.length ? (b.querySelector('input[name="scope"]:checked') || {}).value || 'once' : 'once';
@@ -645,7 +717,7 @@ const Schedule = (() => {
         <select class="input" id="f_s">${stus.map(s => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${U.esc(s.parentName)}（${DB.studentSubjects(s).map(x => x.grade + x.subject).join('/')}）</option>`).join('')}</select></div>
       <div class="field"><label>学科</label>
         <select class="input" id="f_sub">${subs.map(sb => `<option value="${sb.id}" ${sb.id === (subs[0] || {}).id ? 'selected' : ''}>${U.esc(sb.grade + sb.subject)} · ${U.money(sb.tuition)}/${sb.duration}分</option>`).join('')}</select></div>
-      <div class="frow1"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
+      <div class="frow1" id="f_dWrap"><label>开始日期</label><input type="date" class="input" id="f_d" value="${preset.date || U.today()}"></div>
       <div class="frow1"><label>开始时间</label><input type="time" class="input" id="f_t" value="${initStart}" step="900"></div>
       <div class="frow">
         <div class="field"><label>时长（分钟）</label><input type="number" class="input" id="f_len" value="${subs[0] ? subs[0].duration : 60}" min="15" step="15"></div>
@@ -655,6 +727,7 @@ const Schedule = (() => {
             <option value="week" ${fixed0.length ? 'selected' : ''}>每周</option>
             <option value="biweek">每两周</option>
             <option value="contig">连续N周</option>
+            <option value="dates">指定日期（日历多选）</option>
           </select></div>
       </div>
       <div class="field" id="wdWrap" style="display:${fixed0.length ? 'flex' : 'none'};flex-wrap:wrap;gap:8px 10px;align-items:center">
@@ -665,7 +738,20 @@ const Schedule = (() => {
         <label style="flex:none">重复周数</label>
         <input type="number" class="input" id="f_weeks" value="12" min="1" max="52" style="width:92px;flex:none">
       </div>
-      <div class="field" style="margin:2px 0 8px">
+      <div class="field" id="datesWrap" style="display:none">
+        <label>在日历上点选具体日期（可翻月多选）</label>
+        <div class="rep-cal" id="bkCal">
+          <div class="rep-cal-head">
+            <button type="button" class="rep-cal-nav" data-nav="-1" title="上个月">‹</button>
+            <span class="rep-cal-title" id="bkCalTitle"></span>
+            <button type="button" class="rep-cal-nav" data-nav="1" title="下个月">›</button>
+          </div>
+          <div class="rep-cal-grid" id="bkCalGrid"></div>
+        </div>
+        <div class="rep-cal-picked" id="bkCalPicked"></div>
+        <button type="button" class="btn btn-sm btn-ghost" id="bkCalClear" style="margin-top:6px">清空已选</button>
+      </div>
+      <div class="field" id="fixedWrap" style="margin:2px 0 8px">
         <label class="switch-row" style="margin:0;cursor:pointer">
           <input type="checkbox" id="f_fixed" ${fixed0.length ? 'checked' : ''}> 设为固定上课时间</label>
       </div>
@@ -689,6 +775,7 @@ const Schedule = (() => {
       }
     });
     wireBookChange(m);
+    wireBookDates(m.body, preset.date || U.today());
     wireColorPreview(m, '#f_color', '#f_alpha', '#f_alpha_v', '#f_color_prev');
   }
 

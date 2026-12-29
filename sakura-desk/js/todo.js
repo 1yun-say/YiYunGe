@@ -1423,37 +1423,51 @@ const Todo = (() => {
   }
 
   function editTodo(t, after) {
-    const st = sInfo(t.status);
-    const flagOn = t.flag ? 'on' : '';
+    // 打开时的原始值快照：供「还原」一键恢复（含时间、归属、日期、重复日期）
+    const orig = {
+      title: t.title, note: t.note || '', status: t.status, priority: t.priority,
+      time: t.time || '', slot: t.slot || '', repeat: t.repeat, flag: !!t.flag, date: t.date
+    };
+    const repVal = (typeof orig.repeat === 'string' || (orig.repeat && orig.repeat.type === 'custom'))
+      ? orig.repeat : (orig.repeat && orig.repeat.type) || 'never';
+
+    // v2.18.11：时间 / 归属 / 日期各占一行（.frow1），不再挤在 .row 里重叠；
+    // 删掉「标签」；时间旁加「清空」；底部加「还原」。
+    const buildBody = x => `<div class="field"><label>任务内容</label><input class="input" id="f_t" value="${U.esc(x.title)}"></div>
+      <div class="field"><label>备注</label><textarea class="input" id="f_n">${U.esc(x.note || '')}</textarea></div>
+      <div class="row">
+        <div class="field"><label>状态</label><select class="input" id="f_s">
+          <option value="pending" ${x.status === 'pending' ? 'selected' : ''}>未完成</option>
+          <option value="done" ${x.status === 'done' ? 'selected' : ''}>已完成</option>
+          <option value="blocked" ${x.status === 'blocked' ? 'selected' : ''}>今日无法完成</option></select></div>
+        <div class="field"><label>优先级（可选）</label><select class="input" id="f_p">
+          <option value="" ${x.priority == null ? 'selected' : ''}>不选</option>
+          ${P.map(p => `<option value="${p.v}" ${p.v === x.priority ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
+      </div>
+      <div class="frow1"><label>时间</label>
+        <div class="et-time-row">
+          <input type="time" class="input" id="f_m" value="${U.esc(x.time || '')}">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearTime">清空</button>
+        </div></div>
+      <div class="frow1"><label>归属</label><select class="input" id="f_slot">
+        <option value="" ${!x.slot ? 'selected' : ''}>不选（按时间自动）</option>
+        <option value="am" ${x.slot === 'am' ? 'selected' : ''}>上午</option>
+        <option value="pm" ${x.slot === 'pm' ? 'selected' : ''}>下午</option></select></div>
+      ${U.buildRepeatControl(repVal)}
+      <div class="field" style="display:flex;align-items:center;justify-content:space-between">
+        <label>标记（旗标，置顶高亮）</label>
+        <div class="switch ${x.flag ? 'on' : ''}" id="f_flag_sw"></div>
+        <input type="checkbox" id="f_flag" ${x.flag ? 'checked' : ''} style="display:none">
+      </div>
+      <div class="frow1"><label>日期</label><input type="date" class="input" id="f_d" value="${U.esc(x.date || '')}"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnRestore">还原</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleDone">${x.status === 'done' ? '标记为未完成' : '标记为完成'}</button>
+      </div>`;
+
     const mm = U.modal({
       title: '编辑任务',
-      body: `<div class="field"><label>任务内容</label><input class="input" id="f_t" value="${U.esc(t.title)}"></div>
-        <div class="field"><label>备注</label><textarea class="input" id="f_n">${U.esc(t.note || '')}</textarea></div>
-        <div class="row">
-          <div class="field"><label>状态</label><select class="input" id="f_s">
-            <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>未完成</option>
-            <option value="done" ${t.status === 'done' ? 'selected' : ''}>已完成</option>
-            <option value="blocked" ${t.status === 'blocked' ? 'selected' : ''}>今日无法完成</option></select></div>
-          <div class="field"><label>优先级（可选）</label><select class="input" id="f_p">
-            <option value="" ${t.priority == null ? 'selected' : ''}>不选</option>
-            ${P.map(p => `<option value="${p.v}" ${p.v === t.priority ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
-          <div class="field"><label>时间（可选）</label><input type="time" class="input" id="f_m" value="${t.time || ''}"></div>
-          <div class="field"><label>归属</label><select class="input" id="f_slot">
-            <option value="">不选（保持原样）</option>
-            <option value="am" ${t.slot === 'am' ? 'selected' : ''}>上午</option>
-            <option value="pm" ${t.slot === 'pm' ? 'selected' : ''}>下午</option></select></div>
-          <div class="field"><label>标签</label><input class="input" id="f_g" value="${U.esc(t.tag || '')}" placeholder="如 家长沟通"></div>
-        </div>
-        ${U.buildRepeatControl(t.repeat && typeof t.repeat === 'string' ? t.repeat : (t.repeat && t.repeat.type === 'custom' ? 'custom' : (t.repeat && t.repeat.type) || 'never'))}
-        <div class="field" style="display:flex;align-items:center;justify-content:space-between">
-          <label>标记（旗标，置顶高亮）</label>
-          <div class="switch ${flagOn}" id="f_flag_sw"></div>
-          <input type="checkbox" id="f_flag" ${t.flag ? 'checked' : ''} style="display:none">
-        </div>
-        <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${t.date}"></div>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-ghost btn-sm" id="btnToggleDone">${t.status === 'done' ? '标记为未完成' : '标记为完成'}</button>
-        </div>`,
+      body: buildBody(orig),
       onOk: b => {
         t.title = U.$('#f_t', b).value.trim() || t.title;
         t.note = U.$('#f_n', b).value.trim();
@@ -1466,7 +1480,6 @@ const Todo = (() => {
         if (sv) t.slot = sv;
         else if (!t.slot) t.slot = defaultSlot();
         t.time = U.$('#f_m', b).value || '';
-        t.tag = U.$('#f_g', b).value.trim();
         t.repeat = U.readRepeatControl(b);
         t.flag = U.$('#f_flag', b).checked;
         t.date = U.$('#f_d', b).value || t.date;
@@ -1474,16 +1487,30 @@ const Todo = (() => {
         if (after) after(); else { render(); App.refreshBadge(); }
       }
     });
-    U.wireRepeatControl(mm.body, (typeof t.repeat === 'string' || (t.repeat && t.repeat.type === 'custom'))
-      ? t.repeat : (t.repeat && t.repeat.type) || 'never');
-    const flagSw = U.$('#f_flag_sw', mm.body);
-    flagSw.onclick = () => {
-      const cb = U.$('#f_flag', mm.body);
-      cb.checked = !cb.checked;
-      flagSw.classList.toggle('on', cb.checked);
+    const wire = () => {
+      U.wireRepeatControl(mm.body, repVal);
+      const flagSw = U.$('#f_flag_sw', mm.body);
+      if (flagSw) flagSw.onclick = () => {
+        const cb = U.$('#f_flag', mm.body);
+        cb.checked = !cb.checked;
+        flagSw.classList.toggle('on', cb.checked);
+      };
     };
+    wire();
     mm.body.addEventListener('click', e => {
-      if (e.target.id === 'btnToggleDone') {
+      if (e.target.closest('#btnClearTime')) {
+        const el = U.$('#f_m', mm.body);
+        if (el) { el.value = ''; el.dispatchEvent(new Event('change', { bubbles: true })); }
+        U.toast('已清空时间');
+        return;
+      }
+      if (e.target.closest('#btnRestore')) {
+        mm.body.innerHTML = buildBody(orig);
+        wire();
+        U.toast('已还原');
+        return;
+      }
+      if (e.target.closest('#btnToggleDone')) {
         t.status = t.status === 'done' ? 'pending' : 'done';
         t.doneAt = t.status === 'done' ? Date.now() : null; DB.save();
         if (after) after(); else { render(); App.refreshBadge(); }
