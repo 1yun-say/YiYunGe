@@ -1431,35 +1431,41 @@ const Todo = (() => {
     const repVal = (typeof orig.repeat === 'string' || (orig.repeat && orig.repeat.type === 'custom'))
       ? orig.repeat : (orig.repeat && orig.repeat.type) || 'never';
 
-    // v2.18.11：时间 / 归属 / 日期各占一行（.frow1），不再挤在 .row 里重叠；
-    // 删掉「标签」；时间旁加「清空」；底部加「还原」。
+    // v2.18.12：短字段两两并排（时间|归属、重复|日期），不再每项各占一整行；
+    // 用固定两列 grid + minmax(0,1fr) + min-width:0 保证窄屏也不重叠、不超屏。
+    // 仍保留：无标签、时间可清空、底部「还原」。
+    const repFull = U.buildRepeatControl(repVal);
+    const repCut = repFull.indexOf('<div id="repCustom"');
+    const repField = repCut >= 0 ? repFull.slice(0, repCut) : repFull;
+    const repPanel = repCut >= 0 ? repFull.slice(repCut) : '';
     const buildBody = x => `<div class="field"><label>任务内容</label><input class="input" id="f_t" value="${U.esc(x.title)}"></div>
-      <div class="field"><label>备注</label><textarea class="input" id="f_n">${U.esc(x.note || '')}</textarea></div>
-      <div class="row">
+      <div class="field"><label>备注</label><textarea class="input et-note" id="f_n">${U.esc(x.note || '')}</textarea></div>
+      <div class="et-compact">
         <div class="field"><label>状态</label><select class="input" id="f_s">
           <option value="pending" ${x.status === 'pending' ? 'selected' : ''}>未完成</option>
           <option value="done" ${x.status === 'done' ? 'selected' : ''}>已完成</option>
           <option value="blocked" ${x.status === 'blocked' ? 'selected' : ''}>今日无法完成</option></select></div>
-        <div class="field"><label>优先级（可选）</label><select class="input" id="f_p">
+        <div class="field"><label>优先级</label><select class="input" id="f_p">
           <option value="" ${x.priority == null ? 'selected' : ''}>不选</option>
           ${P.map(p => `<option value="${p.v}" ${p.v === x.priority ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
+        <div class="field"><label>时间</label>
+          <div class="et-time-row">
+            <input type="time" class="input" id="f_m" value="${U.esc(x.time || '')}">
+            <button type="button" class="btn btn-ghost btn-sm et-clear" id="btnClearTime" title="清空时间">清空</button>
+          </div></div>
+        <div class="field"><label>归属</label><select class="input" id="f_slot">
+          <option value="" ${!x.slot ? 'selected' : ''}>按时间自动</option>
+          <option value="am" ${x.slot === 'am' ? 'selected' : ''}>上午</option>
+          <option value="pm" ${x.slot === 'pm' ? 'selected' : ''}>下午</option></select></div>
+        ${repField}
+        <div class="field"><label>日期</label><input type="date" class="input" id="f_d" value="${U.esc(x.date || '')}"></div>
       </div>
-      <div class="frow1"><label>时间</label>
-        <div class="et-time-row">
-          <input type="time" class="input" id="f_m" value="${U.esc(x.time || '')}">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnClearTime">清空</button>
-        </div></div>
-      <div class="frow1"><label>归属</label><select class="input" id="f_slot">
-        <option value="" ${!x.slot ? 'selected' : ''}>不选（按时间自动）</option>
-        <option value="am" ${x.slot === 'am' ? 'selected' : ''}>上午</option>
-        <option value="pm" ${x.slot === 'pm' ? 'selected' : ''}>下午</option></select></div>
-      ${U.buildRepeatControl(repVal)}
-      <div class="field" style="display:flex;align-items:center;justify-content:space-between">
+      ${repPanel}
+      <div class="field et-flag">
         <label>标记（旗标，置顶高亮）</label>
         <div class="switch ${x.flag ? 'on' : ''}" id="f_flag_sw"></div>
         <input type="checkbox" id="f_flag" ${x.flag ? 'checked' : ''} style="display:none">
       </div>
-      <div class="frow1"><label>日期</label><input type="date" class="input" id="f_d" value="${U.esc(x.date || '')}"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-ghost btn-sm" id="btnRestore">还原</button>
         <button type="button" class="btn btn-ghost btn-sm" id="btnToggleDone">${x.status === 'done' ? '标记为未完成' : '标记为完成'}</button>
