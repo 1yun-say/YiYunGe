@@ -362,6 +362,8 @@ const Changelog = (() => {
   /* 更新日志数据：每个版本 = {ver, date, items:[html...], divider?, held?}
      新增版本只需在 CHANGELOG 数组顶部 push 一个对象，无需再手写大段模板。 */
   const CHANGELOG = [
+    { ver: `v2.18.14`, date: `2026-12-30`, held: false, divider: false,
+      items: [`<b>编辑任务弹窗再精简</b>：去掉底部「还原」与「标记为完成」两个按钮；完成状态在「状态」下拉里改，时间仍可点「清空」取消。`] },
     { ver: `v2.18.13`, date: `2026-12-29`, held: false, divider: false,
       items: [`<b>编辑任务去掉「日期」框</b>：日期就按你填入事项的那一天走，弹窗里不再出现日期输入框，也彻底解决了窄屏下日期框超出屏幕的问题。`] },
     { ver: `v2.18.12`, date: `2026-12-29`, held: false, divider: false,

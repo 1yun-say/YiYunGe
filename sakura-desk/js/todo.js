@@ -1431,9 +1431,9 @@ const Todo = (() => {
     const repVal = (typeof orig.repeat === 'string' || (orig.repeat && orig.repeat.type === 'custom'))
       ? orig.repeat : (orig.repeat && orig.repeat.type) || 'never';
 
-    // v2.18.13：短字段两两并排（状态|优先级、时间|归属），「重复」占左列；
-    // 去掉编辑弹窗的「日期」输入框（日期由所在天决定，窄屏原生 date 框还容易超屏）。
-    // 仍保留：无标签、时间可清空、底部「还原」。
+    // v2.18.14：短字段两两并排（状态|优先级、时间|归属），「重复」占左列；
+    // 无「日期」「标签」「还原」「标记为完成」，时间仍可点「清空」取消。
+    // 日期由所在天决定，完成状态在状态下拉里改。
     const repFull = U.buildRepeatControl(repVal);
     const repCut = repFull.indexOf('<div id="repCustom"');
     const repField = repCut >= 0 ? repFull.slice(0, repCut) : repFull;
@@ -1464,10 +1464,6 @@ const Todo = (() => {
         <label>标记（旗标，置顶高亮）</label>
         <div class="switch ${x.flag ? 'on' : ''}" id="f_flag_sw"></div>
         <input type="checkbox" id="f_flag" ${x.flag ? 'checked' : ''} style="display:none">
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-ghost btn-sm" id="btnRestore">还原</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleDone">${x.status === 'done' ? '标记为未完成' : '标记为完成'}</button>
       </div>`;
 
     const mm = U.modal({
@@ -1506,20 +1502,6 @@ const Todo = (() => {
         const el = U.$('#f_m', mm.body);
         if (el) { el.value = ''; el.dispatchEvent(new Event('change', { bubbles: true })); }
         U.toast('已清空时间');
-        return;
-      }
-      if (e.target.closest('#btnRestore')) {
-        mm.body.innerHTML = buildBody(orig);
-        wire();
-        U.toast('已还原');
-        return;
-      }
-      if (e.target.closest('#btnToggleDone')) {
-        t.status = t.status === 'done' ? 'pending' : 'done';
-        t.doneAt = t.status === 'done' ? Date.now() : null; DB.save();
-        if (after) after(); else { render(); App.refreshBadge(); }
-        U.toast(t.status === 'done' ? '已标记完成' : '已恢复为未完成');
-        e.target.closest('.mask').remove();
       }
     });
   }
